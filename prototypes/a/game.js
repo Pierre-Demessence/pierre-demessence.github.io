@@ -31,13 +31,13 @@ for (const element of $('[data-solid]')) {
 
 const measure = document.createElement('canvas').getContext('2d');
 const space = document.querySelector('[data-world="space"]');
-let grounds = [], stops = [], zones = [], perches = [], byElement = new Map(), edge = { left: 0, right: 0 };
+let grounds = [], stops = [], zones = [], perches = [], byElement = new Map(), edge = { left: 0, right: 0 }, pageEnd = 0;
 const ground = (element, x, y, w, h, more) => ({ element, x, y, w, h, x0: x, y0: y, dx: 0, dy: 0, push: 0, speed: 0, sand: 0, ...more });
 
 /** Reads where the words are. Tops follow the ink of each word, not its line box. */
 function readPage() {
-  for (const element of $('.w, .l')) element.style.transform = '';
-  grounds = []; stops = []; zones = []; byElement = new Map(); edge = document.querySelector('main').getBoundingClientRect();
+  for (const element of $('.w, .l, .invite')) element.style.transform = '';
+  grounds = []; stops = []; zones = []; byElement = new Map(); edge = document.querySelector('main').getBoundingClientRect(); pageEnd = edge.bottom + scrollY;
   for (const element of $('.w, .l')) {
     const style = getComputedStyle(element), text = element.textContent, box = element.getBoundingClientRect();
     measure.font = `${style.fontWeight} ${style.fontSize} Newsreader`;
@@ -52,11 +52,17 @@ function readPage() {
   if (space) bodies.forEach((_, i) => grounds.push(ground(null, 0, -1e4, 0, 1, { plain: true, body: i })));
   for (const bar of $('.bars i')) { const r = bar.getBoundingClientRect(); grounds.push(ground(bar, r.left, r.top + scrollY, r.width, r.height, { bar: true, phase: grounds.length })); }
   for (const f of $('figure')) { const r = f.getBoundingClientRect(); zones.push({ kind: f.dataset.world, x: r.left, y: r.top + scrollY, w: r.width, h: r.height }); if (!f.classList.contains('bars')) grounds.push(ground(f, r.left, r.top + scrollY, r.width, 8, { plain: true })); }
+  // The button that starts the game is something to stand on, and so is the end of the page.
+  const invite = document.querySelector('.invite');
+  // Its size is kept when its text changes, since he may be standing on it.
+  if (invite) { if (!playing) { invite.style.minWidth = ''; invite.style.minWidth = `${Math.ceil(invite.offsetWidth)}px`; } invite.style.minHeight = `${invite.offsetHeight}px`; const r = invite.getBoundingClientRect(); grounds.push(ground(invite, r.left, r.top + scrollY, r.width, r.height, { word: true, button: true })); }
+  if (!LOST) grounds.push(ground(null, edge.left - 200, pageEnd - 6, edge.width + 400, 6, { plain: true }));
+  layer.style.height = `${pageEnd}px`;
   // Where he sits in each part of the page, and the trick he shows there once.
-  perches = $('h1, article h2, .end h2').map((title) => {
-    const g = byElement.get($('.w, .l', title).at(-1));
-    return { g, f: title.matches('h1') ? 0.45 : 0.6, trick: title.closest('[data-trick]')?.dataset.trick };
-  });
+  const done = perches.map(p => p.done);
+  perches = $('article h2, .end h2').map(title => ({ g: byElement.get($('.w', title).at(-1)), f: 0.6, trick: title.closest('[data-trick]')?.dataset.trick }));
+  if (invite) perches.unshift({ g: grounds.find(g => g.button), f: 0.2 });
+  perches.forEach((p, i) => { p.done = done[i]; });
 }
 const top = g => g.y + (g.hidden ? 0 : g.push);
 /** Puts a word where it was dragged to, plus its bounce. */
@@ -92,17 +98,21 @@ function bodyAt(i, w, h) {
 }
 
 // ---- The character. He is an element of the page, so that he scrolls with the words without lagging behind.
+// The layer cuts him off at the end of the page: if he hung out of it, the page would grow as he falls.
+const layer = Object.assign(document.createElement('div'), { className: 'layer' });
 const him = Object.assign(document.createElement('div'), { className: 'him' });
-const skin = document.createElement('canvas'); him.append(skin); him.setAttribute('aria-hidden', 'true'); document.body.append(him);
+const skin = document.createElement('canvas'); him.append(skin); layer.setAttribute('aria-hidden', 'true'); layer.append(him); document.body.append(layer);
 const world = document.querySelector('.world'), view = world.getContext('2d');
-const me = { x: 0, y: 0, vx: 0, vy: 0, on: null, onX: 0, face: 1, walk: 0, squash: 0, w: 30, h: 38, blink: 2, coyote: 0, look: [0, 0], angle: 0, kick: 0, cling: 0, reach: 0, auto: false, free: false, goal: null, thrown: false };
+const me = { x: 0, y: 0, vx: 0, vy: 0, on: null, onX: 0, face: 1, walk: 0, squash: 0, w: 30, h: 38, blink: 2, coyote: 0, look: [0, 0], angle: 0, kick: 0, cling: 0, reach: 0, auto: false, camera: 0, free: false, goal: null, thrown: false };
+/** The keys he presses when he moves by himself. He has the same legs as the player. */
+const pilot = { left: false, right: false, down: false };
 const keys = new Set(), mouse = { x: -1, y: -1 };
 let landed = 0, playing = false, act = LOST ? 'rest' : 'enter', grains = [], bits = [], time = 0, buffer = 0, idle = 0, scrollSpeed = 0, lastScroll = 0;
 let script = null, task = null, held = null, drag = null, link = null, finale = false;
 
 function resize() {
   world.width = innerWidth * devicePixelRatio; world.height = innerHeight * devicePixelRatio;
-  const s = clamp(innerWidth / 1440, 0.8, 1.5); me.w = 42 * s; me.h = 53 * s;
+  const s = clamp(document.querySelector('main').clientWidth / 1238, 0.8, 1.1); me.w = 42 * s; me.h = 53 * s;
   skin.width = skin.height = me.h * 3.2 * devicePixelRatio; skin.style.width = skin.style.height = `${me.h * 3.2}px`;
   skin.style.left = `${me.w / 2 + 8 - me.h * 1.6}px`; skin.style.top = `${me.h + 6 - me.h * 2.2}px`;
   him.style.width = `${me.w + 16}px`; him.style.height = `${me.h + 8}px`; posed = '';
@@ -139,66 +149,87 @@ const BACK = 0.7;
 // ---- What he does by himself, written as small scripts. Each `yield` hands over a task, called until it returns true.
 const wait = seconds => dt => (seconds -= dt) <= 0;
 const fall = () => () => !!me.on;
-/** Jumps to a place on a word, `f` along it. The place may move while he is in the air. */
-function hop(g, f = 0.5, { t, arc } = {}) {
-  let from = null, k = 0, span = t;
-  return (dt) => {
-    const x = g.x + g.w * f, y = top(g);
-    if (!from) {
-      from = { x: me.x, y: me.y }; me.on = null; me.auto = true; me.vx = 0; me.squash = -0.3;
-      span ??= clamp(Math.hypot(x - from.x, y - from.y) / 900, 0.26, 0.62); arc ??= Math.max(34, (from.y - y) * 0.42 + 40);
-      if (Math.abs(x - from.x) > 6) me.face = Math.sign(x - from.x);
-    }
-    k = Math.min(1, k + dt / span);
-    me.x = from.x + (x - from.x) * k; me.y = from.y + (y - from.y) * k - 4 * arc * k * (1 - k);
-    if (k < 1) return false;
-    me.auto = false; me.vx = 0; stand(g, 520); return true;
-  };
+const RUN = 500, JUMP = 1120, G = 2300, FALL = 1500, REACH = JUMP ** 2 / 2 / G * 0.93;
+const release = () => { pilot.left = pilot.right = pilot.down = false; };
+/** Runs towards `x`, and lets go early enough to slide to a stop there. */
+function steer(x) {
+  const d = x - me.x, slide = Math.abs(me.vx) / (me.on ? 16 : 7) * 0.85;
+  pilot.right = d > Math.max(3, slide); pilot.left = -d > Math.max(3, slide);
+  return Math.abs(d) < 7 && Math.abs(me.vx) < 60;
 }
-function run(g, f, speed = 420) {
+/** One step from ground `a`, at `x`, to ground `b`: on foot, with a jump, or dropping down. */
+function reach(a, x, b) {
+  const m = Math.min(b.w / 2, me.w * 0.3), to = clamp(x, b.x + m, b.x + b.w - m), from = clamp(to, a.x, a.x + a.w), gap = Math.abs(to - from), rise = top(a) - top(b), walk = Math.abs(from - x) / RUN;
+  if (Math.abs(rise) < 14 && gap < me.w * 0.55) return { kind: 'walk', b, to, cost: walk + gap / RUN };
+  if (rise > REACH) return null;
+  const drop = rise < -14 ? Math.sqrt(-2 * rise / G) : 0;
+  if (drop && gap < RUN * drop * 0.7) return { kind: 'drop', b, to, cost: walk + drop + 0.08 };
+  const air = (JUMP + Math.sqrt(JUMP ** 2 - 2 * G * rise)) / G;
+  return gap < RUN * air * 0.75 ? { kind: 'jump', b, to, far: RUN * air * 0.75, cost: walk + air + 0.12 } : null;
+}
+/** The first step of the quickest way to `goal`, or null. */
+function route(goal) {
+  const best = new Map([[me.on, { cost: 0, x: me.x, first: null }]]), open = new Set([me.on]);
+  while (open.size) {
+    let a = null; for (const g of open) if (!a || best.get(g).cost < best.get(a).cost) a = g;
+    open.delete(a); const at = best.get(a); at.closed = true;
+    if (a === goal) return at.first;
+    for (const b of grounds) {
+      if (b === a || b.sand > 0 || b.hidden || b.y < 0 || best.get(b)?.closed) continue;
+      const step = reach(a, at.x, b); if (!step) continue;
+      const cost = at.cost + step.cost;
+      if (cost < (best.get(b)?.cost ?? Infinity)) { best.set(b, { cost, x: step.to, first: at.first ?? step }); open.add(b); }
+    }
+  }
+  return null;
+}
+/** Goes to a place on a word, `f` along it, with the moves of the player. */
+function goTo(g, f = 0.5, limit = 15) {
+  let step = null, from = null, t = 0;
   return (dt) => {
-    const x = g.x + g.w * f, d = x - me.x;
-    if (me.on !== g) return true;
-    me.face = Math.sign(d) || me.face;
-    if (Math.abs(d) < speed * dt * 1.5) { me.vx = 0; me.x = x; return true; }
-    me.x += Math.sign(d) * speed * dt; me.walk += speed * dt * 0.055; me.running = true;
+    release(); t += dt;
+    if (t > limit) return true;
+    if (me.on === g) { step = null; return steer(clamp(g.x + g.w * f, g.x, g.x + g.w)); }
+    if (me.on) {
+      if (from !== me.on) { from = me.on; step = route(g); }
+      if (!step) { dropDown(); from = null; return false; }
+      const { b } = step, m = Math.min(b.w / 2, me.w * 0.3), to = clamp(me.x, b.x + m, b.x + b.w - m);
+      if (step.kind === 'walk') steer(b.x + b.w / 2);
+      else if (step.kind === 'jump') { steer(to); if (Math.abs(to - me.x) < step.far) buffer = 0.1; }
+      else { const edgeX = clamp(to, me.on.x, me.on.x + me.on.w); if (steer(edgeX) || Math.abs(edgeX - me.x) < 12) dropDown(); }
+      return false;
+    }
+    if (step) {
+      const { b } = step, m = Math.min(b.w / 2, me.w * 0.3);
+      steer(clamp(me.x, b.x + m, b.x + b.w - m)); pilot.down = me.vy > 0 && me.y < top(b) - 28; from = null;
+    }
     return false;
   };
 }
+function dropDown() { me.on = null; me.y += 10; me.vy = 160; }
+const jump = () => { let up = false; return () => { if (!up && me.on) { buffer = 0.1; up = true; return false; } return !!me.on && !buffer; }; };
 function begin(generator) { cancel(); script = generator; }
 function cancel() {
-  script = task = null; me.auto = false; me.running = false; me.wave = null;
+  script = task = null; me.auto = false; me.wave = null; release();
   orbit.goal = playing ? 1 : 0; orbit.solid = playing;
   if (!playing && me.on?.body !== undefined) me.on = null;
 }
 function advance(dt) {
-  me.running = false;
   // Lost, he stops as soon as someone shows him the way.
   if (!script || LOST && link && me.on && !playing) return;
   if (!task) { const { value, done } = script.next(); if (done) { script = null; return; } task = value; }
-  if (task(dt)) task = null;
+  if (task(dt)) { task = null; release(); }
 }
 
 const seen = g => g.y - me.h > scrollY + 4 && g.y < scrollY + innerHeight - 24;
-/** Goes to a place through the words in between, one jump at a time. */
+/** Goes to where the reader is. From far away he starts just outside the window, so that nobody waits for him. */
 function* travel(p) {
-  const down = p.g.y > me.y ? 1 : -1, x = p.g.x + p.g.w * p.f;
-  if (me.y < scrollY - 20 || me.y - me.h > scrollY + innerHeight) {
-    me.on = null; me.x = clamp(x + (Math.random() < 0.5 ? -1 : 1) * innerWidth * 0.12, me.w, innerWidth - me.w); me.y = me.y < scrollY ? scrollY - 4 : scrollY + innerHeight + me.h;
+  if (me.y < scrollY - innerHeight * 0.5) { me.on = null; me.vy = 0; me.x = clamp(p.g.x + p.g.w * p.f + innerWidth * 0.12, edge.left + me.w, edge.right - me.w); me.y = scrollY - 4; }
+  else if (me.y - me.h > scrollY + innerHeight * 1.4) {
+    const under = grounds.filter(g => g.y > scrollY + innerHeight + me.h && g.y < me.y && g.body === undefined).sort((a, b) => a.y - b.y)[0];
+    if (under) { me.x = clamp(me.x, under.x, under.x + under.w); me.y = under.y; stand(under, 0); }
   }
-  for (let n = 0; n < 9 && Math.abs(p.g.y - me.y) > 230; n++) {
-    const goalX = me.x + (x - me.x) * Math.min(1, 150 / Math.abs(p.g.y - me.y));
-    let best = null;
-    for (const g of grounds) {
-      const d = (g.y - me.y) * down;
-      if (g.body !== undefined || g.bar || g.sand > 0 || g.hidden || d < 60 || d > 250 || (p.g.y - g.y) * down < 30) continue;
-      const f = g.w > 300 ? clamp((goalX - g.x) / g.w, 0, 1) : 0.5, cost = Math.abs(g.x + g.w * f - goalX) + Math.abs(d - 150) * 0.7;
-      if (!best || cost < best.cost) best = { g, f, cost };
-    }
-    if (!best) break;
-    yield hop(best.g, best.f); yield wait(0.05);
-  }
-  yield hop(p.g, p.f);
+  yield goTo(p.g, p.f);
   if (p.trick && !p.done) { yield wait(0.35); p.done = true; yield* tricks[p.trick](p); }
 }
 const tricks = {
@@ -206,34 +237,29 @@ const tricks = {
   * space(p) {
     orbit.goal = 4; orbit.solid = true;
     const planet = i => grounds.find(g => g.body === i);
-    yield hop(planet(0), 0.5, { t: 0.95, arc: 150 }); yield wait(0.25);
-    yield hop(planet(4), 0.5, { t: 0.85, arc: 130 }); yield wait(1.3);
-    yield hop(p.g, p.f, { t: 1, arc: 170 });
+    yield goTo(planet(0), 0.5, 6); yield wait(0.3); yield goTo(planet(4), 0.5, 2.5); yield wait(1.2); yield goTo(p.g, p.f);
     orbit.goal = 0; orbit.solid = false;
   },
   /** The title gives way under him, then builds itself again. */
   * sand(p) {
-    crumble(p.g, 2.1); yield fall(); yield () => p.g.sand <= 0; yield wait(0.15); yield hop(p.g, p.f);
+    crumble(p.g, 2.1); yield fall(); yield () => p.g.sand <= 0; yield wait(0.15); yield goTo(p.g, p.f);
   },
   /** Bounces along the chart. */
   * bars(p) {
-    for (const g of grounds.filter(o => o.bar)) yield hop(g, 0.5, { t: g.phase ? 0.3 : 0.6 });
-    yield wait(0.2); yield hop(p.g, p.f, { t: 0.8, arc: 90 });
+    for (const g of grounds.filter(o => o.bar)) yield goTo(g, 0.5, 6);
+    yield jump(); yield goTo(p.g, p.f);
   },
   * hello(p) {
-    me.wave = -0.9; yield hop(p.g, p.f, { t: 0.32, arc: 46 }); yield hop(p.g, p.f, { t: 0.32, arc: 46 }); yield wait(0.8); me.wave = null;
+    me.wave = -0.9; yield jump(); yield goTo(p.g, p.f); yield wait(0.9); me.wave = null;
   },
-  /** Hops around the letters, looks for the way, falls off the page and comes back from the top. */
+  /** Runs along the letters, looks for the way, falls off the page and comes back from the top. */
   * lost() {
     while (true) {
       const row = Math.random() < 0.5 ? letters.slice(0, split) : seconds;
-      yield hop(row[0], 0.5);
-      for (const g of row.slice(1)) { yield hop(g, 0.5, { t: 0.24, arc: 26 }); if (Math.random() < 0.18) { yield wait(0.3); me.face *= -1; yield wait(0.45); } }
+      yield goTo(row[0], 0.5); yield wait(0.3); yield goTo(row.at(-1), 0.7);
       for (let i = 0; i < 3; i++) { me.face *= -1; yield wait(0.45); }
-      yield hop(row.at(-1), 1, { t: 0.2, arc: 12 });
-      me.on = null; me.x = row.at(-1).x + row.at(-1).w + me.w; me.vy = -500;
-      yield () => me.y < scrollY + innerHeight * 0.2 && me.vy > 0 || !!me.on;
-      yield fall(); yield wait(0.9);
+      yield () => { pilot.right = true; return !me.on; };
+      yield fall(); yield wait(0.7);
     }
   },
 };
@@ -255,7 +281,6 @@ function follow() {
 }
 
 // ---- Movement
-const G = 2300;
 function moveGrounds(dt) {
   orbit.rate += (orbit.goal - orbit.rate) * (1 - Math.exp(-dt * 3)); if (!orbit.goal && orbit.rate < 0.01) orbit.rate = 0;
   orbit.time += dt * orbit.rate;
@@ -285,27 +310,22 @@ function moveGrounds(dt) {
 
 function physics(dt) {
   const entering = act === 'enter', control = playing && !finale;
-  let left = control && (keys.has('ArrowLeft') || keys.has('KeyA')), right = control && (keys.has('ArrowRight') || keys.has('KeyD'));
+  const press = (name, ...codes) => pilot[name] || control && codes.some(code => keys.has(code));
+  const left = press('left', 'ArrowLeft', 'KeyA'), down = press('down', 'ArrowDown', 'KeyS'); let right = press('right', 'ArrowRight', 'KeyD');
   if (entering) right = me.on ? me.x < seconds.at(-1).x + seconds.at(-1).w * 0.45 : me.x < letters[split - 1].x + letters[split - 1].w;
-  const zone = zones.find(z => me.x > z.x && me.x < z.x + z.w && me.y > z.y - 160 && me.y < z.y + z.h + 60);
-  const floaty = playing && zone?.kind === 'space';
-  const pull = floaty ? G * 0.2 : G, speed = entering ? 640 : 430;
-  const want = ((right ? 1 : 0) - (left ? 1 : 0)) * speed * innerWidth / 1440 * (innerWidth < 1100 ? 1.2 : 1);
+  const want = ((right ? 1 : 0) - (left ? 1 : 0)) * RUN;
   if (want) me.thrown = false;
   me.vx += (want - me.vx) * (1 - Math.exp(-dt * (me.on ? me.thrown ? 7 : 16 : me.thrown ? 0.3 : 7)));
   if (want) me.face = Math.sign(want);
   me.x += me.vx * dt;
   if (!entering) {
-    const a = playing ? edge.left + me.w * 0.3 : me.w * 0.5, b = playing ? edge.right - me.w * 0.3 : innerWidth - me.w * 0.5;
-    if (me.x < a || me.x > b) { me.x = clamp(me.x, a, b); me.vx *= -0.55; }
+    const a = edge.left + me.w * 0.3 - (LOST ? innerWidth : 0), b = edge.right - me.w * 0.3 + (LOST ? innerWidth : 0), inside = clamp(me.x, a, b);
+    if (me.x !== inside) { if ((me.x < a) === (me.vx < 0)) me.vx *= -0.55; me.x += (inside - me.x) * (1 - Math.exp(-dt * 14)); }
   } else if (me.x < letters[0].x) { me.y = letters[0].y; me.vy = 0; }
 
   if (me.thrown && me.on && Math.abs(me.vx) < 15) me.thrown = false;
   buffer = Math.max(0, buffer - dt); me.coyote = me.on ? 0.09 : Math.max(0, me.coyote - dt);
-  if (control && buffer && me.coyote) { me.vy = floaty ? -640 : -1120; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
-  const up = keys.has('Space') || keys.has('ArrowUp') || keys.has('KeyW');
-  if (me.vy < -300 && !up && control && !floaty && !me.thrown) me.vy += G * 1.6 * dt;
-
+  if (buffer && me.coyote && !entering) { me.vy = -JUMP; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
   const before = me.y;
   if (me.on) {
     const g = me.on; me.y = g.y + (g.letter && entering ? 0 : g.push);
@@ -315,26 +335,26 @@ function physics(dt) {
     } else if (g.zone === 'sand' && playing && !drag) { g.weight = (g.weight ?? 0) + dt; if (g.weight > 0.28) { crumble(g, 3.2); g.weight = 0; me.on = null; } }
   }
   if (!me.on) {
-    me.vy = Math.min(me.vy + pull * dt, floaty ? 520 : 1500); me.y += me.vy * dt;
-    if (me.vy > 0 && !(control && (keys.has('ArrowDown') || keys.has('KeyS')))) {
+    me.vy = Math.min(me.vy + G * dt, FALL); me.y += me.vy * dt;
+    if (me.vy > 0 && !down) {
       let best = null;
       for (const g of grounds) { const y = top(g); if (g.sand > 0 || me.x + me.w * 0.35 < g.x || me.x - me.w * 0.35 > g.x + g.w) continue; if (before <= y + 6 && me.y >= y && (!best || y < best.y)) best = { g, y }; }
       if (best) stand(best.g, me.vy);
     }
-    const floor = root.scrollHeight - 8;
-    if (LOST && me.y > scrollY + innerHeight + me.h * 1.5) { me.y = scrollY - 10; me.x = letters[0].x + Math.random() * (letters[split - 1].x + letters[split - 1].w - letters[0].x); me.vx = 0; me.vy = 200; }
-    else if (me.y > floor) { me.y = floor; me.vy = playing ? -1250 : 0; if (!playing) { me.goal = null; me.free = false; me.vx = 0; follow(); } }
+    if (LOST && me.y > scrollY + innerHeight + me.h * 1.5) { me.y = scrollY - 10; me.x = letters[0].x + Math.random() * (letters[split - 1].x + letters[split - 1].w - letters[0].x); me.vx = 0; me.vy = 0; }
+    else if (!LOST && me.y > pageEnd) { me.y = pageEnd - 20; me.vy = 0; }
   }
   if (entering) {
     const g = letters.at(-1);
-    if (me.y > g.y + g.h || time > 6) { Object.assign(me, { x: g.x + g.w * 0.45, y: g.y, vx: 0, vy: 0 }); stand(g, 0); right = false; }
-    if (me.on && letters.indexOf(me.on) >= split && !right && Math.abs(me.vx) < 12) { act = 'rest'; me.goal = perches[0]; root.classList.add('ready'); letters.forEach((o) => { o.hidden = false; }); }
+    if (me.y > g.y + g.h || time > 8) { Object.assign(me, { x: g.x + g.w * 0.45, y: g.y, vx: 0, vy: 0 }); stand(g, 0); right = false; }
+    if (me.on && letters.indexOf(me.on) >= split && !right && Math.abs(me.vx) < 12) { act = 'rest'; root.classList.add('ready'); begin((function* () { yield wait(0.7); yield goTo(perches[0].g, perches[0].f); })()); me.goal = perches[0]; letters.forEach((o) => { o.hidden = false; }); }
   }
 }
 function stand(g, speed) {
   me.on = g; me.onX = g.x; me.vy = 0; if (speed) me.squash = Math.min(0.5, speed / 2200);
   if (!g.hidden && !g.plain) g.speed += Math.min(speed * 0.42, 420);
   g.hidden = false; if (speed) g.weight = 0;
+  if (g.button && speed) { g.element.classList.remove('hit'); void g.element.offsetWidth; g.element.classList.add('hit'); }
 }
 function hang(dt) {
   const k = 1 - Math.exp(-dt * 30), x = me.x, tx = held.x, ty = held.y + scrollY + me.h * 0.72;
@@ -391,7 +411,7 @@ function* goHome() {
   yield glide(() => ({ x: g.x + g.w * last.f, y: g.y - 50 }));
   me.auto = false; finale = false; me.vy = 0; me.angle = 0; confetti(90);
   yield fall(); yield wait(0.7);
-  document.querySelector('.invite').textContent = 'Play again';
+  won = true;
   toggle(false);
 }
 /** Flies to a place at a steady pace, swinging a little. */
@@ -417,9 +437,9 @@ function moveStops(dt) {
 }
 const dots = document.querySelector('.dots');
 function count() {
-  const got = stops.filter(s => s.state === 'got' || s.state === 'flock').length;
-  dots.replaceChildren(...stops.map((_, i) => Object.assign(document.createElement('i'), { className: i < got ? 'full' : '' })));
-  dots.setAttribute('aria-label', `${got} of ${stops.length} full stops`);
+  const got = stops.map(s => s.state === 'got' || s.state === 'flock');
+  dots.replaceChildren(...got.map(full => Object.assign(document.createElement('i'), { className: full ? 'full' : '' })));
+  dots.setAttribute('aria-label', `${got.filter(Boolean).length} of ${stops.length} full stops`);
 }
 
 // ---- Drawing
@@ -427,7 +447,7 @@ let inked = false;
 function draw() {
   him.style.transform = `translate(${me.x - me.w / 2 - 8}px, ${me.y - me.h - 6}px)`;
   const resting = act === 'rest' && !playing && me.on && !script && !held && Math.abs(me.vx) < 12, asleep = resting && idle > 25 && !LOST;
-  const moving = (Math.abs(me.vx) > 30 || me.running) && !!me.on, rough = Math.abs(me.cling);
+  const moving = Math.abs(me.vx) > 30 && !!me.on, rough = Math.abs(me.cling);
   const pose = {
     face: me.face, look: me.look.map(v => Math.round(v * 24) / 24), open: me.blink < 0 ? 0.12 : 1, wide: held || rough > 0.35 ? 1 : 0,
     squash: Math.round((me.squash - rough * 0.35 + (asleep ? 0.12 : 0)) * 200) / 200, angle: Math.round((me.angle + me.cling * 0.35) * 100) / 100,
@@ -484,7 +504,9 @@ function tick(now) {
   for (let dt = frame; dt > 1e-5; dt -= 1 / 120) step(Math.min(dt, 1 / 120));
   if (playing) moveStops(frame);
   if (playing && !drag && !held) {
-    const goal = clamp(me.y - innerHeight * 0.52, 0, root.scrollHeight - innerHeight);
+    // It follows the ground, not the jump, so that every jump looks as high as the others.
+    if (me.on || finale || me.y > me.camera) me.camera = me.y; else me.camera = Math.min(me.camera, me.y + innerHeight * 0.4);
+    const goal = clamp(me.camera - innerHeight * 0.52, 0, pageEnd - innerHeight);
     scrollTo(0, scrollY + (goal - scrollY) * (1 - Math.exp(-frame * (finale ? 7 : 5))));
   }
   if (orbit.rate) drawSpace();
@@ -492,17 +514,26 @@ function tick(now) {
 }
 
 // ---- Reading and playing
+let won = false;
+const corner = document.querySelector('.leave');
+function label() {
+  const text = document.querySelector('.invite span'); if (text) text.textContent = playing ? 'Back to reading' : won ? 'Play again' : 'Play this page';
+  corner.textContent = playing ? 'Esc' : 'Play';
+}
+const deep = () => root.classList.toggle('deep', LOST || scrollY > innerHeight * 0.6);
+addEventListener('scroll', deep, { passive: true }); deep(); label();
 async function toggle(on) {
   if (on === playing || act === 'enter') return;
-  if (held) release();
+  if (held) letGo();
   const swap = () => {
     playing = on; finale = false; drag = null; root.classList.toggle('play', on); keys.clear(); cancel();
     for (const s of stops) { s.state = 'free'; s.element.classList.remove('gone'); } count();
     for (const g of grounds) { if (g.word) { g.sand = 0; g.dx = g.dy = g.push = g.speed = 0; g.element.style.visibility = ''; g.element.style.zIndex = ''; place(g); } if (g.bar) { g.push = g.speed = 0; } }
     grains = [];
+    me.camera = me.y;
     if (on) { getSelection().removeAllRanges(); if (me.y < scrollY || me.y - me.h > scrollY + innerHeight) { me.on = null; me.vy = 0; me.y = scrollY + 10; } }
     else { unmark(); me.on = null; me.auto = false; me.thrown = false; me.goal = null; me.free = false; bits = []; moveGrounds(0); }
-    drawSpace();
+    drawSpace(); label();
   };
   root.style.setProperty('--cx', `${me.x}px`); root.style.setProperty('--cy', `${clamp(me.y - scrollY, 0, innerHeight)}px`);
   if (document.startViewTransition) await document.startViewTransition(swap).ready; else swap();
@@ -521,14 +552,14 @@ addEventListener('keydown', (e) => {
   }
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (!e.repeat && ['Space', 'ArrowUp', 'KeyW'].includes(e.code)) buffer = 0.12;
-  if ((e.code === 'ArrowDown' || e.code === 'KeyS') && me.on && !e.repeat && !finale) { me.on = null; me.y += 10; me.vy = 160; }
+  if ((e.code === 'ArrowDown' || e.code === 'KeyS') && me.on && !e.repeat && !finale) dropDown();
   keys.add(e.code); pressed.add(e.code);
 });
 const pressed = new Set();
 addEventListener('keyup', (e) => { keys.delete(e.code); pressed.delete(e.code); });
 addEventListener('blur', () => { keys.clear(); pressed.clear(); });
-document.querySelector('.invite')?.addEventListener('click', (e) => { e.currentTarget.blur(); toggle(true); });
-document.querySelector('.leave').addEventListener('click', (e) => { e.currentTarget.blur(); toggle(false); });
+document.querySelector('.invite')?.addEventListener('click', (e) => { e.currentTarget.blur(); toggle(!playing); });
+corner.addEventListener('click', (e) => { e.currentTarget.blur(); toggle(!playing); });
 
 // ---- The mouse: he can be picked up anywhere, and in the game the words can be too.
 addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; idle = 0; });
@@ -540,13 +571,13 @@ him.addEventListener('pointerdown', (e) => {
   held = { x: e.clientX, y: e.clientY, trail: [[e.timeStamp, e.clientX, e.clientY]] }; me.on = null; me.thrown = false; root.classList.add('holding');
 });
 him.addEventListener('pointermove', (e) => { if (held) { held.x = e.clientX; held.y = e.clientY; held.trail.push([e.timeStamp, e.clientX, e.clientY]); held.trail = held.trail.filter(p => e.timeStamp - p[0] < 90); held.now = e.timeStamp; } });
-function release(e) {
+function letGo(e) {
   if (!held) return;
   const [t, x, y] = held.trail[0], span = Math.max(0.016, ((e?.timeStamp ?? held.now ?? t) - t) / 1000);
   me.vx = clamp((held.x - x) / span, -1900, 1900); me.vy = clamp((held.y - y) / span, -1700, 1400);
   held = null; me.angleSpeed = 0; me.thrown = true; me.free = true; me.freeAt = scrollY; me.goal = null; root.classList.remove('holding');
 }
-him.addEventListener('pointerup', release); him.addEventListener('pointercancel', release);
+him.addEventListener('pointerup', letGo); him.addEventListener('pointercancel', letGo);
 
 addEventListener('pointerdown', (e) => {
   const g = playing && !finale && !e.button && byElement.get(e.target.closest?.('.w, .l'));
@@ -578,12 +609,12 @@ addEventListener('pointerup', () => setTimeout(() => {
   const marks = lines.map(l => ground(null, l.left, l.top + scrollY, l.right - l.left, l.bottom - l.top, { plain: true, mark: true }));
   grounds.push(...marks); marks.sort((a, b) => a.y - b.y);
   if (!seen(marks[0])) return;
-  begin((function* () { yield hop(marks[0], Math.min(0.5, me.w * 0.5 / marks[0].w)); yield wait(0.12); yield run(marks[0], 1 - Math.min(0.5, me.w * 0.5 / marks[0].w)); me.goal = null; me.free = true; me.freeAt = scrollY; })());
+  begin((function* () { const f = Math.min(0.5, me.w * 0.5 / marks[0].w); yield goTo(marks[0], f); yield goTo(marks[0], 1 - f); me.goal = null; me.free = true; me.freeAt = scrollY; })());
   me.goal = null; me.free = true; me.freeAt = scrollY;
 }));
 document.addEventListener('selectionchange', () => { if (!playing && getSelection().isCollapsed && grounds.some(g => g.mark)) { unmark(); if (!me.on && script) cancel(); } });
 
 count();
 /** For the test scripts. */
-window.game = { me, get stops() { return stops; }, get act() { return act; }, get playing() { return playing; }, get finale() { return finale; }, get script() { return !!script; }, get grounds() { return grounds; }, get perches() { return perches; } };
+window.game = { me, get stops() { return stops; }, get act() { return act; }, get playing() { return playing; }, get finale() { return finale; }, get script() { return !!script; }, get grounds() { return grounds; }, get perches() { return perches; }, pilot, route, pageEnd: () => pageEnd };
 requestAnimationFrame(tick);
