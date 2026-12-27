@@ -382,7 +382,7 @@ function physics(dt) {
   if (me.thrown && me.on && Math.abs(me.vx) < 15) me.thrown = false;
   buffer = Math.max(0, buffer - dt); me.coyote = me.on ? 0.09 : Math.max(0, me.coyote - dt);
   const holding = !control || JUMPS.some(code => keys.has(code));
-  if (buffer && me.coyote) { me.vy = -LIFT; me.leap = { t: 0, from: me.y, rising: true, hop: false }; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
+  if (buffer && me.coyote) { me.vy = -LIFT; me.leap = { t: 0, from: Math.min(me.y, me.on?.y ?? me.y), rising: true, hop: false }; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
   const before = me.y;
   if (me.on) {
     const g = me.on; me.y = g.y + g.push;
@@ -403,7 +403,7 @@ function physics(dt) {
     me.vy = Math.min(me.vy + G * pull, FALL); me.y += me.vy * dt;
     if (me.vy > 0 && !down) {
       let best = null;
-      for (const g of grounds) { const y = top(g); if (g.sand > 0 || g.hidden || leap?.hop && y < leap.from - 14 || me.x + me.w * 0.35 < g.x || me.x - me.w * 0.35 > g.x + g.w) continue; if (before <= y + 6 && me.y >= y && (!best || y < best.y)) best = { g, y }; }
+      for (const g of grounds) { const y = top(g); if (g.sand > 0 || g.hidden || leap?.hop && y < leap.from - 20 || me.x + me.w * 0.35 < g.x || me.x - me.w * 0.35 > g.x + g.w) continue; if (before <= y + 6 && me.y >= y && (!best || y < best.y)) best = { g, y }; }
       if (best) stand(best.g, me.vy);
     }
     if (LOST && me.y > scrollY + innerHeight + me.h * 1.5) { me.y = scrollY - 10; me.x = letters[0].x + Math.random() * (letters[split - 1].x + letters[split - 1].w - letters[0].x); me.vx = 0; me.vy = 0; }
@@ -608,7 +608,7 @@ async function toggle(on) {
   if (document.startViewTransition) await document.startViewTransition(swap).ready; else swap();
 }
 // By position on the keyboard: these four are WASD on a QWERTY keyboard and ZQSD on an AZERTY one.
-const START = ['ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
+const START = ['Space', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
 let starting = false;
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -618,9 +618,12 @@ addEventListener('keydown', (e) => {
     // PROTOTYPE: the keys 1 to 4 replay the trick of a project, to compare them.
     const p = toys && act === 'rest' && !held && /^Digit[1-4]$/.test(e.code) && perches[+e.code.at(-1)];
     if (p) { p.done = false; me.free = false; scrollTo({ top: p.g.y - innerHeight * 0.42, behavior: 'smooth' }); if (me.goal === p) begin(travel(p)); return; }
+    if (act === 'enter' && e.code === 'Space') e.preventDefault();
     if (!START.includes(e.code) || act === 'enter') return;
+    // On a button, Space presses it. With Shift, it still scrolls up.
+    if (e.code === 'Space' && (e.shiftKey || e.target.closest?.('button'))) return;
     e.preventDefault(); keys.add(e.code); if (starting) return;
-    starting = true; const down = keys; toggle(true).then(() => { starting = false; if (pressed.has(e.code)) down.add(e.code); }); pressed.add(e.code); return;
+    starting = true; const down = keys; toggle(true).then(() => { starting = false; if (pressed.has(e.code)) down.add(e.code); if (e.code === 'Space') buffer = 0.12; }); pressed.add(e.code); return;
   }
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (!e.repeat && JUMPS.includes(e.code)) buffer = 0.12;
