@@ -5,19 +5,23 @@ body { background: var(--paper); color: var(--ink); font: 400 clamp(1.25rem, 1re
 .play body { user-select: none; }
 main { width: min(86vw, 78rem); margin: 0 auto; padding-bottom: min(28vh, 12rem); }
 /* Heights stop growing on a tall window, so that one jump always reaches the next line up. */
-.hero { height: min(100vh, 60rem); min-height: 40rem; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 3.25rem 2rem; }
+.hero { height: min(100vh, 60rem); min-height: 40rem; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 3.25rem 2rem;
+  /* In a wide window the name outgrows the column, and the button follows its end. */
+  margin-right: calc(-1 * clamp(0rem, 50vw - 43rem, 14rem)); }
 h1 { grid-column: 1 / -1; font-weight: 400; font-size: clamp(4.5rem, 13.2vw, 15rem); line-height: 1; letter-spacing: -0.035em; }
 h1 .line { display: block; white-space: nowrap; }
 h1 .line + .line { margin-left: 0.62em; }
 .lead { max-width: 25em; }
-.invite { display: flex; align-items: center; justify-content: center; gap: 0.9em; font: inherit; font-size: 1.15em; line-height: 1; color: #1b1740; background: #ff6a3d; border: 0; border-radius: 1rem; padding: 0.75em 0.85em 0.75em 1.1em; cursor: pointer; box-shadow: 0 0.3rem 0 #b63d18; opacity: 0; transition: opacity 0.4s; }
+@media (min-width: 100rem) { .lead { font-size: 1.2em; } }
+.invite { display: flex; align-items: center; justify-content: center; gap: 0.9em; font: inherit; font-size: 1.15em; line-height: 1; color: #1b1740; background: #ff6a3d; border: 0; border-radius: 1rem; padding: 0.75em 0.85em 0.75em 1.1em; cursor: pointer; box-shadow: 0 0.3rem 0 #b63d18; scale: 0; }
 .invite span { min-width: 6.6em; text-align: center; }
 .invite kbd { display: inline-block; font: 600 0.95em/1 system-ui, sans-serif; padding: 0.3em 0.42em; border-radius: 0.4em; background: #fff3da; box-shadow: 0 0.16em 0 #7c2508; }
 .invite kbd + kbd { margin-left: -0.55em; }
 .invite.hit kbd { animation: press 0.32s 2; }
 .invite.hit kbd + kbd { animation-delay: 0.16s; }
 @keyframes press { 50% { transform: translateY(0.14em); box-shadow: 0 0.02em 0 #7c2508; background: #ffd23f; } }
-.ready .invite { opacity: 1; }
+.ready .invite { scale: 1; animation: pop 0.5s cubic-bezier(0.3, 0.7, 0.3, 1); }
+@keyframes pop { from { scale: 0; } 45% { scale: 1.12; } 72% { scale: 0.97; } to { scale: 1; } }
 .invite:hover { background: #ff7d55; }
 .play .invite kbd { display: none; }
 article { display: grid; grid-template-columns: 1fr 1fr; gap: 6vw; align-items: center; padding: min(15vh, 7.5rem) 0; border-top: 1px solid var(--line); }
@@ -32,7 +36,12 @@ figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .end { padding-top: min(16vh, 7.5rem); border-top: 1px solid var(--line); }
 .w, .l { display: inline-block; white-space: pre; }
 .play .w, .play .l { cursor: grab; position: relative; touch-action: none; }
-html:not(.set) h1 { visibility: hidden; }
+html:not(.set) main { visibility: hidden; }
+/* The first project waits for the shock too. */
+html:not(.ready) article { border-color: transparent; }
+html:not(.ready) figure { clip-path: inset(100% 0 0); }
+article { transition: border-color 0.5s; }
+figure { clip-path: inset(0); transition: clip-path 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .layer { position: absolute; left: 0; top: 0; width: 100%; overflow: clip; pointer-events: none; z-index: 3; }
 .him { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; }
 .him canvas { position: absolute; pointer-events: none; }

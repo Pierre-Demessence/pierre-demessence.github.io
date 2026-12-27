@@ -37,7 +37,7 @@ const ground = (element, x, y, w, h, more) => ({ element, x, y, w, h, x0: x, y0:
 /** Reads where the words are. Tops follow the ink of each word, not its line box. */
 function readPage() {
   for (const element of $('.w, .l, .invite')) element.style.transform = '';
-  grounds = []; stops = []; zones = []; byElement = new Map(); edge = document.querySelector('main').getBoundingClientRect(); pageEnd = edge.bottom + scrollY;
+  grounds = []; stops = []; zones = []; byElement = new Map(); const column = document.querySelector('main').getBoundingClientRect(), right = Math.max(column.right, ...$('.hero').map(h => h.getBoundingClientRect().right)); edge = { left: column.left, right, width: right - column.left }; pageEnd = column.bottom + scrollY;
   for (const element of $('.w, .l')) {
     const style = getComputedStyle(element), text = element.textContent, box = element.getBoundingClientRect();
     measure.font = `${style.fontWeight} ${style.fontSize} Newsreader`;
@@ -55,18 +55,20 @@ function readPage() {
   // The button that starts the game is something to stand on, and so is the end of the page.
   const invite = document.querySelector('.invite');
   // Its size is kept when its text changes, since he may be standing on it.
-  if (invite) { if (!playing) { invite.style.minWidth = ''; invite.style.minWidth = `${Math.ceil(invite.offsetWidth)}px`; } invite.style.minHeight = `${invite.offsetHeight}px`; const r = invite.getBoundingClientRect(); grounds.push(ground(invite, r.left, r.top + scrollY, r.width, r.height, { word: true, button: true })); }
+  if (invite) { if (!playing) { invite.style.minWidth = ''; invite.style.minWidth = `${Math.ceil(invite.offsetWidth)}px`; } invite.style.minHeight = `${invite.offsetHeight}px`; invite.style.scale = 1; const r = invite.getBoundingClientRect(); invite.style.scale = ''; grounds.push(ground(invite, r.left, r.top + scrollY, r.width, r.height, { word: true, button: true })); }
   if (!LOST) grounds.push(ground(null, edge.left - 200, pageEnd - 6, edge.width + 400, 6, { plain: true }));
   layer.style.height = `${pageEnd}px`;
   // Where he sits in each part of the page, and the trick he shows there once.
   const done = perches.map(p => p.done);
   perches = $('article h2, .end h2').map(title => ({ g: byElement.get($('.w', title).at(-1)), f: 0.6, trick: title.closest('[data-trick]')?.dataset.trick }));
-  if (invite) perches.unshift({ g: grounds.find(g => g.button), f: 0.2 });
+  if (invite) perches.unshift({ g: grounds.find(g => g.button), f: 0.5 });
   perches.forEach((p, i) => { p.done = done[i]; });
 }
 const top = g => g.y + (g.hidden ? 0 : g.push);
 /** Puts a word where it was dragged to, plus its bounce. */
-function place(g) { g.x = g.x0 + g.dx; g.y = g.y0 + g.dy; g.element.style.transform = g.dx || g.dy || g.push ? `translate(${g.dx}px, ${g.dy + g.push}px)` : ''; }
+/** How deep a word waits under its line in the opening, in font sizes. */
+const depth = g => g.letter ? 1.1 : 1.7;
+function place(g) { g.x = g.x0 + g.dx; g.y = g.y0 + g.dy; g.element.style.transform = g.dx || g.dy || g.push ? `translate(${g.dx}px, ${g.dy + g.push}px)` : ''; if (g.rising) g.element.style.clipPath = g.push ? `inset(-40% -40% ${Math.max(0, g.push)}px)` : ''; }
 
 // ---- Drawings at rest: planets on their orbits, and dunes.
 const bodies = [[0.5, 0.5, 0.115, '#ffb347'], [0.5, 0.5, 0.022, '#e4572e', 0.19, 0.6], [0.5, 0.5, 0.036, '#4a8fe7', 0.29, 2.5], [0.5, 0.5, 0.027, '#8a6fd1', 0.385, 4.4], [0.5, 0.5, 0.055, '#3aa17e', 0.52, 5.7]];
@@ -107,7 +109,7 @@ const me = { x: 0, y: 0, vx: 0, vy: 0, on: null, onX: 0, face: 1, walk: 0, squas
 /** The keys he presses when he moves by himself. He has the same legs as the player. */
 const pilot = { left: false, right: false, down: false };
 const keys = new Set(), mouse = { x: -1, y: -1 };
-let landed = 0, playing = false, act = LOST ? 'rest' : 'enter', grains = [], bits = [], time = 0, buffer = 0, idle = 0, scrollSpeed = 0, lastScroll = 0;
+let playing = false, act = LOST ? 'rest' : 'enter', grains = [], bits = [], time = 0, buffer = 0, idle = 0, scrollSpeed = 0, lastScroll = 0;
 let script = null, task = null, held = null, drag = null, link = null, finale = false;
 
 function resize() {
@@ -130,7 +132,10 @@ addEventListener('resize', () => {
 const letters = grounds.filter(g => g.letter);
 const split = $('h1 .line')[0].children.length, seconds = letters.slice(split);
 if (LOST) { Object.assign(me, { x: letters[0].x + letters[0].w / 2, y: letters[0].y }); stand(letters[0], 0); root.classList.add('ready'); }
-else { letters.forEach((g) => { g.push = g.size * 1.1; g.hidden = true; g.element.style.opacity = 0; }); Object.assign(me, { x: -60, y: letters[0].y }); }
+else {
+  for (const g of grounds) if (g.word && !g.button && g.y < innerHeight + scrollY) { g.hidden = g.rising = true; g.push = g.size * depth(g); g.at = Infinity; place(g); }
+  Object.assign(me, { x: -200, y: -20 });
+}
 root.classList.add('set');
 
 /** A word falls apart into grains taken from its own pixels, which then fly back into place. */
@@ -210,7 +215,7 @@ function dropDown() { me.on = null; me.y += 10; me.vy = 160; }
 const jump = () => { let up = false; return () => { if (!up && me.on) { buffer = 0.1; up = true; return false; } return !!me.on && !buffer; }; };
 function begin(generator) { cancel(); script = generator; }
 function cancel() {
-  script = task = null; me.auto = false; me.wave = null; release();
+  script = task = null; me.auto = me.tumble = false; me.wave = me.gaze = null; me.shock = 0; release();
   orbit.goal = playing ? 1 : 0; orbit.solid = playing;
   if (!playing && me.on?.body !== undefined) me.on = null;
 }
@@ -219,6 +224,44 @@ function advance(dt) {
   if (!script || LOST && link && me.on && !playing) return;
   if (!task) { const { value, done } = script.next(); if (done) { script = null; return; } task = value; }
   if (task(dt)) { task = null; release(); }
+}
+
+/**
+ * The opening. He falls out of the sky, and the shock throws the letters out of the page and him into the air.
+ * He lands on his feet, wonders where he is, sees the button and jumps on it.
+ */
+function* entrance() {
+  const i = 2 + Math.floor(Math.random() * 3), hit = letters[i], line = hit.baseline;
+  // Out of reach of gravity and of the page's edges, which would pull him into view.
+  me.auto = true; yield wait(0.25);
+  Object.assign(me, { x: hit.x + hit.w / 2, y: scrollY - 10, vx: 0, vy: 250, on: null, auto: true });
+  yield (dt) => { me.vy += G * dt; me.y += me.vy * dt; return me.y >= line; };
+  me.y = line; me.vy = 0; me.squash = 0.75; me.shock = 1.5;
+  for (let k = 0; k < 16; k++) bits.push({ x: me.x + (k - 7.5) * 4, y: line, vx: (k - 7.5) * 48, vy: -90 - Math.random() * 230, life: 0.5, color: '#1d1b18', r: 3 });
+  yield wait(0.09);
+
+  const words = grounds.filter(g => g.hidden && !g.letter);
+  letters.forEach((g) => { g.at = time + Math.abs(g.x + g.w / 2 - me.x) / 3600 + (g.y0 > line ? 0.13 : 0); });
+  words.forEach((g, k) => { g.at = time + 0.5 + k * 0.022; });
+  // Thrown towards the second line, with exactly one somersault on the way.
+  const target = seconds[Math.min(seconds.length - 4, 4 + Math.floor(Math.random() * 3))], up = 830, to = target.x + target.w / 2;
+  const air = (up + Math.sqrt(up ** 2 + 2 * G * (target.y0 - line))) / G; let t = 0;
+  me.vy = -up; me.vx = (to - me.x) / air; me.squash = -0.5; me.tumble = true;
+  yield (dt) => {
+    t += dt; me.vy += G * dt; me.x += me.vx * dt; me.y += me.vy * dt; me.kick += dt * 17;
+    const k = clamp(t / air, 0, 1); me.angle = Math.PI * 2 * (k * k * (3 - 2 * k)); return t >= air;
+  };
+  me.tumble = me.auto = false; me.angle = 0; me.vx *= 0.35; stand(target, 1500); me.squash = 0.7;
+  act = 'rest'; root.classList.add('ready'); me.goal = perches[0];
+
+  yield wait(0.32); me.face = -1; yield wait(0.24); me.face = 1; me.shock = 0; me.gaze = perches[0].g; yield wait(0.26);
+  // One leap over the end of the name, with a run-up when it is long. He stays where he lands.
+  const end = letters.at(-1).x + letters.at(-1).w + me.w * 0.6, { g } = perches[0];
+  const x = clamp(Math.max(end + me.w * 0.3, g.x + g.w * 0.5), g.x + me.w * 0.6, g.x + g.w - me.w * 0.6);
+  perches[0].f = (x - g.x) / g.w;
+  yield () => { pilot.right = true; if (me.x < end - RUN * 0.8) return !me.on; buffer = 0.1; return true; };
+  yield () => { if (me.x < end) pilot.right = true; else { release(); steer(x); } return !!me.on && !buffer; };
+  yield goTo(g, perches[0].f); me.gaze = null;
 }
 
 const seen = g => g.y - me.h > scrollY + 4 && g.y < scrollY + innerHeight - 24;
@@ -272,7 +315,9 @@ function follow() {
   if (me.thrown && !me.on && me.y < scrollY + innerHeight + 200) return;
   const near = me.y > scrollY + 10 && me.y - me.h < scrollY + innerHeight;
   if (me.free && near && Math.abs(scrollY - me.freeAt) < innerHeight * 0.45) return;
-  const cost = p => Math.abs(p.g.y - scrollY - innerHeight * 0.42);
+  // The place being read slides down to the last lines as the page runs out.
+  const reading = 0.42 + 0.45 * clamp(1 - (pageEnd - innerHeight - scrollY) / (innerHeight * 0.15), 0, 1);
+  const cost = p => Math.abs(p.g.y - scrollY - innerHeight * reading);
   let best = null;
   for (const p of perches) if (seen(p.g) && (!best || cost(p) < cost(best))) best = p;
   if (!best || best === me.goal || !script && !me.on && near) return;
@@ -289,15 +334,14 @@ function moveGrounds(dt) {
       const z = zones.find(o => o.kind === 'space'), p = bodyAt(g.body, z.w, z.h), r = bodies[g.body][2] * z.h;
       g.x = z.x + p.x - r * 0.8; g.y = orbit.solid ? z.y + p.y - r * 0.92 : -1e4; g.w = r * 1.6; continue;
     }
-    if (g.letter && g.hidden) {
-      const i = letters.indexOf(g);
-      if (i >= split ? me.y > letters[0].y + letters[0].h * 0.6 && (landed += dt / 10) > (i - split) * 0.045 || me.x > g.x && me.y > seconds[0].y - 60 : me.x > g.x - g.w * 0.2) g.hidden = false;
-    }
-    const goal = g.hidden ? g.size * 1.1 : 0;
+    if (g.hidden && time >= g.at) { g.hidden = false; g.speed = -g.size * 8; }
+    if (g.ripple && time >= g.ripple.at) { g.speed += g.ripple.speed; g.ripple = null; }
+    // A word gives way a little under his feet.
+    const goal = g.hidden ? g.size * depth(g) : me.on === g && g.word ? g.button ? 3 : Math.min(6, g.size * 0.035) : 0;
     if (g.push !== goal || g.speed) {
       g.speed += ((goal - g.push) * 260 - g.speed * 17) * dt; g.push += g.speed * dt;
       if (Math.abs(g.push - goal) < 0.05 && Math.abs(g.speed) < 1) { g.push = goal; g.speed = 0; }
-      if (g.word) { place(g); if (g.letter && act === 'enter' || g.element.style.opacity) g.element.style.opacity = g.push === 0 ? '' : Math.max(0, 1 - Math.max(0, g.push) / (g.size * 0.8)); }
+      if (g.word) { place(g); if (g.push === 0) g.rising = false; }
     }
     if (g.bar) {
       g.y = playing ? g.y0 - 60 - Math.sin(time * 1.1 + g.phase * 1.3) * 90 : g.y0;
@@ -309,28 +353,27 @@ function moveGrounds(dt) {
 }
 
 function physics(dt) {
-  const entering = act === 'enter', control = playing && !finale;
+  const control = playing && !finale;
   const press = (name, ...codes) => pilot[name] || control && codes.some(code => keys.has(code));
-  const left = press('left', 'ArrowLeft', 'KeyA'), down = press('down', 'ArrowDown', 'KeyS'); let right = press('right', 'ArrowRight', 'KeyD');
-  if (entering) right = me.on ? me.x < seconds.at(-1).x + seconds.at(-1).w * 0.45 : me.x < letters[split - 1].x + letters[split - 1].w;
+  const left = press('left', 'ArrowLeft', 'KeyA'), down = press('down', 'ArrowDown', 'KeyS'), right = press('right', 'ArrowRight', 'KeyD');
   const want = ((right ? 1 : 0) - (left ? 1 : 0)) * RUN;
   if (want) me.thrown = false;
   me.vx += (want - me.vx) * (1 - Math.exp(-dt * (me.on ? me.thrown ? 7 : 16 : me.thrown ? 0.3 : 7)));
   if (want) me.face = Math.sign(want);
   me.x += me.vx * dt;
-  if (!entering) {
+  {
     const a = edge.left + me.w * 0.3 - (LOST ? innerWidth : 0), b = edge.right - me.w * 0.3 + (LOST ? innerWidth : 0), inside = clamp(me.x, a, b);
     if (me.x !== inside) { if ((me.x < a) === (me.vx < 0)) me.vx *= -0.55; me.x += (inside - me.x) * (1 - Math.exp(-dt * 14)); }
-  } else if (me.x < letters[0].x) { me.y = letters[0].y; me.vy = 0; }
+  }
 
   if (me.thrown && me.on && Math.abs(me.vx) < 15) me.thrown = false;
   buffer = Math.max(0, buffer - dt); me.coyote = me.on ? 0.09 : Math.max(0, me.coyote - dt);
-  if (buffer && me.coyote && !entering) { me.vy = -JUMP; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
+  if (buffer && me.coyote) { me.vy = -JUMP; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
   const before = me.y;
   if (me.on) {
-    const g = me.on; me.y = g.y + (g.letter && entering ? 0 : g.push);
+    const g = me.on; me.y = g.y + g.push;
     if (me.x + me.w * 0.3 < g.x || me.x - me.w * 0.3 > g.x + g.w || g.sand > 0) {
-      const next = grounds.find(o => o !== g && !(o.sand > 0) && me.x + me.w * 0.3 > o.x && me.x - me.w * 0.3 < o.x + o.w && Math.abs(o.y - me.y) < 14 + (o.letter && entering ? 90 : 0));
+      const next = grounds.find(o => o !== g && !(o.sand > 0) && me.x + me.w * 0.3 > o.x && me.x - me.w * 0.3 < o.x + o.w && Math.abs(o.y - me.y) < 14);
       if (next) stand(next, 0); else me.on = null;
     } else if (g.zone === 'sand' && playing && !drag) { g.weight = (g.weight ?? 0) + dt; if (g.weight > 0.28) { crumble(g, 3.2); g.weight = 0; me.on = null; } }
   }
@@ -338,21 +381,21 @@ function physics(dt) {
     me.vy = Math.min(me.vy + G * dt, FALL); me.y += me.vy * dt;
     if (me.vy > 0 && !down) {
       let best = null;
-      for (const g of grounds) { const y = top(g); if (g.sand > 0 || me.x + me.w * 0.35 < g.x || me.x - me.w * 0.35 > g.x + g.w) continue; if (before <= y + 6 && me.y >= y && (!best || y < best.y)) best = { g, y }; }
+      for (const g of grounds) { const y = top(g); if (g.sand > 0 || g.hidden || me.x + me.w * 0.35 < g.x || me.x - me.w * 0.35 > g.x + g.w) continue; if (before <= y + 6 && me.y >= y && (!best || y < best.y)) best = { g, y }; }
       if (best) stand(best.g, me.vy);
     }
     if (LOST && me.y > scrollY + innerHeight + me.h * 1.5) { me.y = scrollY - 10; me.x = letters[0].x + Math.random() * (letters[split - 1].x + letters[split - 1].w - letters[0].x); me.vx = 0; me.vy = 0; }
     else if (!LOST && me.y > pageEnd) { me.y = pageEnd - 20; me.vy = 0; }
   }
-  if (entering) {
-    const g = letters.at(-1);
-    if (me.y > g.y + g.h || time > 8) { Object.assign(me, { x: g.x + g.w * 0.45, y: g.y, vx: 0, vy: 0 }); stand(g, 0); right = false; }
-    if (me.on && letters.indexOf(me.on) >= split && !right && Math.abs(me.vx) < 12) { act = 'rest'; root.classList.add('ready'); begin((function* () { yield wait(0.7); yield goTo(perches[0].g, perches[0].f); })()); me.goal = perches[0]; letters.forEach((o) => { o.hidden = false; }); }
-  }
 }
 function stand(g, speed) {
   me.on = g; me.onX = g.x; me.vy = 0; if (speed) me.squash = Math.min(0.5, speed / 2200);
-  if (!g.hidden && !g.plain) g.speed += Math.min(speed * 0.42, 420);
+  if (!g.hidden && !g.plain) g.speed += Math.min(speed * 0.42, 560);
+  // The shock runs along the line.
+  if (speed > 500 && g.word && !g.button) for (const o of grounds) {
+    const far = Math.abs(o.x + o.w / 2 - me.x);
+    if (o !== g && o.word && !o.button && Math.abs(o.baseline - g.baseline) < 3 && far < g.size * 2.6) o.ripple = { at: time + far / 1900, speed: Math.min(speed * 0.4, 520) * Math.exp(-far / g.size) * (g.size > 60 ? 1 : 0.5) };
+  }
   g.hidden = false; if (speed) g.weight = 0;
   if (g.button && speed) { g.element.classList.remove('hit'); void g.element.offsetWidth; g.element.classList.add('hit'); }
 }
@@ -370,7 +413,7 @@ function step(dt) {
   if (held) hang(dt);
   else { advance(dt); if (!me.auto) physics(dt); }
   me.walk += Math.abs(me.vx) * dt * 0.055; me.squash *= Math.exp(-dt * 11);
-  if (!held && !finale) me.angle += ((me.on || me.auto ? 0 : clamp(me.vx * (me.thrown ? 0.0005 : 0.00018), -0.8, 0.8)) - me.angle) * (1 - Math.exp(-dt * 14));
+  if (!held && !finale && !me.tumble) me.angle += ((me.auto ? 0 : clamp(me.vx * (me.thrown ? 0.0005 : 0.00026), -0.8, 0.8)) - me.angle) * (1 - Math.exp(-dt * 14));
   if (playing && !finale) for (const s of stops) {
     const x = s.g.x + s.x, y = s.g.y + s.y;
     if (s.state === 'free' && !(s.g.sand > 0) && Math.abs(x - me.x) < me.w * 0.6 + s.r && y > me.y - me.h && y < me.y + s.size) {
@@ -449,9 +492,9 @@ function draw() {
   const resting = act === 'rest' && !playing && me.on && !script && !held && Math.abs(me.vx) < 12, asleep = resting && idle > 25 && !LOST;
   const moving = Math.abs(me.vx) > 30 && !!me.on, rough = Math.abs(me.cling);
   const pose = {
-    face: me.face, look: me.look.map(v => Math.round(v * 24) / 24), open: me.blink < 0 ? 0.12 : 1, wide: held || rough > 0.35 ? 1 : 0,
-    squash: Math.round((me.squash - rough * 0.35 + (asleep ? 0.12 : 0)) * 200) / 200, angle: Math.round((me.angle + me.cling * 0.35) * 100) / 100,
-    walk: moving ? me.walk : 0, moving, sit: resting && rough < 0.25, air: !me.on, kick: held || finale && !me.on || me.thrown && !me.on ? me.kick : null, sleep: asleep,
+    face: me.face, look: me.look.map(v => Math.round(v * 24) / 24), open: me.blink < 0 ? 0.12 : 1, wide: held || rough > 0.35 ? 1 : me.shock ?? 0,
+    squash: Math.round((me.squash - rough * 0.35 - (me.on || held ? 0 : Math.min(0.22, Math.abs(me.vy) / 6000)) + (asleep ? 0.12 : 0)) * 200) / 200, angle: Math.round((me.angle + me.cling * 0.35) * 100) / 100,
+    walk: moving ? me.walk : 0, moving, sit: resting && rough < 0.25, air: !me.on, kick: held || me.tumble || finale && !me.on || me.thrown && !me.on ? me.kick : null, pivot: me.tumble ? 0.5 : 0.8, sleep: asleep,
     point: me.wave ?? me.point ?? null, reach: Math.round(me.reach * 20) / 20,
   };
   const now = JSON.stringify(pose);
@@ -481,11 +524,12 @@ function draw() {
 /** Where he looks: at the cursor, at the link under it, or ahead. */
 function notice(dt) {
   const hx = me.x, hy = me.y - scrollY - me.h * 0.6;
-  let want = [me.face * 0.8, 0], reach = me.wave ? 1 : 0;
+  let want = [me.face * 0.8, me.on ? 0 : clamp(me.vy / 1200, -0.7, 0.7)], reach = me.wave ? 1 : 0;
   if (!playing && !script && !held && mouse.x >= 0 || LOST && link) {
     want = lookAt(hx, hy, mouse.x, mouse.y); if (Math.abs(mouse.x - hx) > me.w) me.face = Math.sign(mouse.x - hx);
     if (link && me.on) { const r = link.getBoundingClientRect(); me.point = Math.round(Math.atan2(r.top + r.height / 2 - hy, r.left + r.width / 2 - hx) * 20) / 20; reach = 1; }
   }
+  if (me.gaze) want = lookAt(hx, hy, me.gaze.x + me.gaze.w / 2, me.gaze.y - scrollY);
   const k = 1 - Math.exp(-dt * 14); me.look = me.look.map((v, i) => v + (want[i] - v) * k);
   me.reach += (reach - me.reach) * k; if (Math.abs(me.reach - reach) < 0.02) me.reach = reach;
   me.blink -= dt; if (me.blink < -0.12) me.blink = 2 + Math.random() * 3;
@@ -617,4 +661,5 @@ document.addEventListener('selectionchange', () => { if (!playing && getSelectio
 count();
 /** For the test scripts. */
 window.game = { me, get stops() { return stops; }, get act() { return act; }, get playing() { return playing; }, get finale() { return finale; }, get script() { return !!script; }, get grounds() { return grounds; }, get perches() { return perches; }, pilot, route, pageEnd: () => pageEnd };
+if (act === 'enter') begin(entrance());
 requestAnimationFrame(tick);

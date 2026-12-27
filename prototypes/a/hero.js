@@ -3,10 +3,10 @@
  * Every pose value is optional: `look` is where the eyes go (-1 to 1), `point` an angle for the arm.
  */
 export function drawHero(c, w, h, pose = {}) {
-  const { face = 1, look = [face * 0.8, 0], open = 1, wide = 0, squash = 0, angle = 0, walk = 0, moving = false, sit = false, air = false, kick = null, sleep = false, point = null, reach = 0 } = pose;
+  const { face = 1, look = [face * 0.8, 0], open = 1, wide = 0, squash = 0, angle = 0, walk = 0, moving = false, sit = false, air = false, kick = null, sleep = false, point = null, reach = 0, pivot = 0.8 } = pose;
   const legs = '#b63d18', leg = h * 0.2, b = h * 0.82;
   c.save();
-  if (kick !== null) { c.translate(0, -h * 0.8); c.rotate(angle); c.translate(0, h * 0.8); } else c.rotate(angle);
+  if (kick !== null) { c.translate(0, -h * pivot); c.rotate(angle); c.translate(0, h * pivot); } else c.rotate(angle);
   c.scale(1 + squash * 0.6, 1 - squash * 0.6);
   c.fillStyle = legs;
   if (sit) {
