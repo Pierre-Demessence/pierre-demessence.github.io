@@ -21,6 +21,8 @@ Personal site of Pierre Demessence, a static Astro site, and the prototypes of t
 
 ## Docs map
 
+- `docs/plans/new-site.md`: the plan of the next site.
+- `docs/backlog.md`: everything not done.
 - `docs/decisions.md`: choices that look odd without their reason.
 - `docs/assets.md`: where the fonts and the generated visuals come from.
 
