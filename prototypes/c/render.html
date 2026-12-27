@@ -1,0 +1,195 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Frame renderer</title>
+<body style="margin:0;background:#222"><canvas style="width:100vw"></canvas>
+<script type="module">
+import { N, H, scenes } from './models.js';
+
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true });
+gl.getExtension('EXT_color_buffer_float');
+const W = 1600, HH = 900, SS = 2;
+canvas.width = W; canvas.height = HH;
+
+const vert = `#version 300 es
+void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(p*2.-1.,0,1); }`;
+const head = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2D;
+`;
+const trace = head + `
+uniform sampler3D u_grid; uniform uint u_seed; uniform vec2 u_res; uniform vec3 u_eye; uniform mat3 u_cam;
+uniform vec3 u_back, u_sky, u_key; uniform int u_bounces;
+layout(location=0) out vec4 o_light; layout(location=1) out vec4 o_albedo; layout(location=2) out vec4 o_normal;
+const vec3 G = vec3(${N}., ${H}., ${N}.);
+uint s;
+float rnd(){ s = s*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return float((w>>22u)^w)/4294967296.; }
+struct Hit { float t; vec3 n; vec3 c; int m; };
+Hit march(vec3 o, vec3 d) {
+  Hit h; h.t = 1e9; h.m = -1; h.n = vec3(0,1,0); h.c = vec3(0);
+  if (d.y < -1e-5) { h.t = -o.y/d.y; h.m = 0; h.c = u_back; }
+  vec3 inv = 1./d, a = -o*inv, b = (G-o)*inv, lo = min(a,b), hi = max(a,b);
+  float t0 = max(max(lo.x,lo.y),max(lo.z,0.)), t1 = min(min(hi.x,hi.y),hi.z);
+  if (t0 >= t1) return h;
+  vec3 p = o + d*(t0+1e-4); ivec3 c = clamp(ivec3(floor(p)), ivec3(0), ivec3(G)-1);
+  ivec3 st = ivec3(sign(d)); vec3 dt = abs(inv);
+  vec3 side = (vec3(c) + max(vec3(st),0.) - o)*inv;
+  vec3 n = t0 == lo.x ? vec3(-st.x,0,0) : t0 == lo.y ? vec3(0,-st.y,0) : vec3(0,0,-st.z);
+  float t = t0;
+  for (int i=0;i<224;i++) {
+    vec4 v = texelFetch(u_grid, c, 0);
+    if (v.a > 0. && t < h.t) { h.t=t; h.n=n; h.c=pow(v.rgb, vec3(2.2)); h.m=int(v.a*255.+.5); return h; }
+    if (side.x<side.y && side.x<side.z) { t=side.x; side.x+=dt.x; c.x+=st.x; n=vec3(-st.x,0,0); }
+    else if (side.y<side.z) { t=side.y; side.y+=dt.y; c.y+=st.y; n=vec3(0,-st.y,0); }
+    else { t=side.z; side.z+=dt.z; c.z+=st.z; n=vec3(0,0,-st.z); }
+    if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(G)))) break;
+  }
+  return h;
+}
+vec3 around(vec3 n) {
+  float z = rnd()*2.-1., a = rnd()*6.2831853, r = sqrt(1.-z*z);
+  return normalize(n + vec3(r*cos(a), r*sin(a), z)*.999);
+}
+const vec3 LAMP = vec3(-30., 150., 95.); const float LR = 26.;
+vec3 emit(Hit h){ return h.m==200 ? h.c*9. : h.m==160 ? h.c*2.6 : vec3(0); }
+void main() {
+  s = uint(gl_FragCoord.x)*1973u + uint(gl_FragCoord.y)*9277u + u_seed*26699u; rnd(); rnd();
+  vec2 q = (gl_FragCoord.xy*2.-u_res)/u_res.y;
+  vec3 o = u_eye, d = normalize(u_cam*vec3(q, 7.0));
+  vec3 thr = vec3(1), sum = vec3(0), first = vec3(1);
+  bool spec = false;
+  o_normal = vec4(0); o_albedo = vec4(1);
+  for (int b=0;b<u_bounces;b++) {
+    Hit h = march(o, d);
+    if (h.m < 0) { sum += thr*u_sky*(.7+.6*max(d.y,0.)); break; }
+    vec3 p = o + d*h.t + h.n*2e-3, e = emit(h);
+    if (b==0) {
+      o_normal = vec4(h.n, h.t);
+      if (dot(e,e) > 0.) { o_albedo = vec4(e, 1); sum = vec3(1); break; }
+      first = max(h.c, .02); o_albedo = vec4(first, 1);
+    } else if (dot(e,e) > 0.) { sum += thr*min(e, vec3(6)); break; }
+    if (h.m==100) {
+      float f = .04+.96*pow(1.-max(dot(-d,h.n),0.),5.);
+      if (rnd() < f+.08) { if (b==0) thr /= first; thr *= .85; d = normalize(reflect(d,h.n)+(vec3(rnd(),rnd(),rnd())-.5)*.06); o = p; continue; }
+    }
+    if (b>0) thr *= h.c;
+    vec3 l = LAMP + normalize(vec3(rnd(),rnd(),rnd())*2.-1.)*LR*sqrt(rnd()) - p; float r2 = dot(l,l); l /= sqrt(r2);
+    float c = dot(h.n,l);
+    if (c > 0.) { Hit sh = march(p, l); if (sh.m <= 0) sum += thr*u_key*c*(26000./r2)/8.; }
+    d = around(h.n); o = p;
+  }
+  o_light = vec4(min(sum, vec3(12)), 1);
+}`;
+const blur = head + `
+uniform sampler2D u_light, u_normal; uniform int u_step; uniform float u_scale; layout(location=0) out vec4 o;
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 n0=texelFetch(u_normal,p,0); vec3 c0=texelFetch(u_light,p,0).rgb*u_scale;
+  vec3 sum=vec3(0); float w=0.; ivec2 lim=textureSize(u_light,0)-1; float l0=dot(c0,vec3(.33));
+  for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ ivec2 q=clamp(p+ivec2(x,y)*u_step,ivec2(0),lim); vec4 n=texelFetch(u_normal,q,0); vec3 c=texelFetch(u_light,q,0).rgb*u_scale;
+    float k=exp(-float(x*x+y*y)*.35)*pow(max(dot(n.xyz,n0.xyz),0.),32.)*exp(-abs(n.w-n0.w)/(.25+float(u_step)*.22))*exp(-abs(dot(c,vec3(.33))-l0)/(.10+l0*.22));
+    sum+=c*k; w+=k; }
+  o=vec4(w>0.?sum/w:c0,1); }`;
+const show = head + `
+uniform sampler2D u_light, u_albedo; uniform vec2 u_res; out vec4 o;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*${SS}; vec3 c=vec3(0);
+  for(int y=0;y<${SS};y++) for(int x=0;x<${SS};x++){ ivec2 q=p+ivec2(x,y); c+=aces(texelFetch(u_light,q,0).rgb*texelFetch(u_albedo,q,0).rgb*.82); }
+  c/=${SS * SS}.; o=vec4(pow(c,vec3(1./2.2)),1); }`;
+
+function program(fs) {
+  const p = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  return { p, u: name => gl.getUniformLocation(p, name) };
+}
+const P = { trace: program(trace), blur: program(blur), show: program(show) };
+const w = W * SS, h = HH * SS;
+const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); return t; };
+const fbo = (...ts) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f; };
+gl.getExtension('EXT_float_blend');
+const light = tex(), albedo = tex(), normal = tex(), a = tex(), b = tex();
+const F = { trace: fbo(light, albedo, normal), a: fbo(a), b: fbo(b) };
+const grid = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, grid);
+gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, N, H, N);
+for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.NEAREST);
+const bind = (prog, name, unit, t, kind = gl.TEXTURE_2D) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(kind, t); gl.uniform1i(prog.u(name), unit); };
+
+const ease = t => 1 - (1 - t) ** 3;
+const clamp = t => Math.max(0, Math.min(1, t));
+const lerp = (x, y, t) => x.map((v, i) => v + (y[i] - v) * t);
+
+/** Fills the grid. `arrive` and `leave` run from 0 to 1. */
+function fill(parts) {
+  const data = new Uint8Array(N * N * H * 4);
+  for (const { cells, arrive, leave } of parts) for (const v of cells) {
+    const t = clamp((arrive * 1.45 - v.order) / 0.45), out = clamp((leave * 1.45 - (1 - v.order)) / 0.45);
+    if (t <= 0 || out >= 1) continue;
+    const y = v.y + Math.round((1 - ease(t)) * 34 + out * out * 40);
+    if (y >= H) continue;
+    const i = (v.x + y * N + v.z * N * H) * 4;
+    data[i] = v.c[0]; data[i + 1] = v.c[1]; data[i + 2] = v.c[2]; data[i + 3] = v.m;
+  }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, grid);
+  gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, N, H, N, gl.RGBA, gl.UNSIGNED_BYTE, data);
+}
+
+// Each scene: IN frames to build, HOLD frames to turn. The next one builds while this one leaves.
+const IN = 26, HOLD = 18, STEP = IN + HOLD;
+/** Pictures per frame, so that the movement is smooth on a 60 Hz screen. */
+const FINE = 4;
+window.total = scenes.length * STEP * FINE;
+window.frame = async (n, samples = 40) => {
+  const f = n / FINE;
+  const i = Math.floor(f / STEP), k = f % STEP, now = scenes[i], old = scenes[i - 1];
+  const t = clamp((k + 1 / FINE) / IN), blend = clamp(k / (IN * 0.7));
+  const parts = [{ cells: now.cells, arrive: old ? clamp((t - 0.25) / 0.75) : t, leave: 0 }];
+  if (old && k < IN * 0.6) parts.unshift({ cells: old.cells, arrive: 1, leave: clamp((k + 1 / FINE) / (IN * 0.6)) });
+  fill(parts);
+  const tone = name => old ? lerp(old[name], now[name], blend * blend * (3 - 2 * blend)) : now[name];
+  // A new scene starts at the angle where the last one ended, then swings back while it builds.
+  const angle = k => 0.78 + (k / STEP - 0.6) * 0.75, swing = clamp(k / IN);
+  const turn = old && k < IN ? angle(STEP) + (angle(IN) - angle(STEP)) * swing * swing * (3 - 2 * swing) : angle(k), up = 0.5;
+  const target = [32, 25, 32], dist = 330;
+  const dir = [Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up)];
+  const right = [Math.cos(turn), 0, -Math.sin(turn)];
+  const upv = [-Math.sin(turn) * Math.sin(up), Math.cos(up), -Math.cos(turn) * Math.sin(up)];
+  const eye = target.map((v, j) => v + dir[j] * dist - right[j] * 29);
+
+  gl.useProgram(P.trace.p); gl.viewport(0, 0, w, h);
+  bind(P.trace, 'u_grid', 0, grid, gl.TEXTURE_3D);
+  gl.uniform2f(P.trace.u('u_res'), w, h); gl.uniform3fv(P.trace.u('u_eye'), eye);
+  gl.uniformMatrix3fv(P.trace.u('u_cam'), false, [...right, ...upv, ...dir.map(v => -v)]);
+  gl.uniform3fv(P.trace.u('u_back'), tone('back')); gl.uniform3fv(P.trace.u('u_sky'), tone('sky')); gl.uniform3fv(P.trace.u('u_key'), tone('key'));
+  gl.uniform1i(P.trace.u('u_bounces'), 5);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, F.trace);
+  for (let n = 0; n < samples; n++) {
+    gl.uniform1ui(P.trace.u('u_seed'), n + 1);
+    // Light adds up, the other two buffers keep the first hit, which never changes.
+    if (n === 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE, gl.NONE]); }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (n % 8 === 7) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4)); await new Promise(r => setTimeout(r)); }
+  }
+  gl.disable(gl.BLEND); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
+
+  gl.useProgram(P.blur.p);
+  let src = light;
+  [1, 2, 4, 8].forEach((step, j) => {
+    const [dst, target2] = j % 2 ? [F.b, b] : [F.a, a];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst);
+    bind(P.blur, 'u_light', 0, src); bind(P.blur, 'u_normal', 1, normal);
+    gl.uniform1i(P.blur.u('u_step'), step); gl.uniform1f(P.blur.u('u_scale'), j ? 1 : 1 / samples);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); src = target2;
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, HH); gl.useProgram(P.show.p);
+  bind(P.show, 'u_light', 0, src); bind(P.show, 'u_albedo', 1, albedo);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const error = gl.getError(); if (error) throw new Error('GL ' + error);
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/webp', 0.8));
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let text = ''; for (let j = 0; j < bytes.length; j += 8192) text += String.fromCharCode(...bytes.subarray(j, j + 8192));
+  return btoa(text);
+};
+window.ready = true;
+</script>

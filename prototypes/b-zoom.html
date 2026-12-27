@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B, one endless zoom</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html { background: #05060c; }
+  body { font: 400 clamp(1.0625rem, 0.9rem + 0.45vw, 1.3125rem)/1.5 'Instrument Sans', sans-serif; color: #f7f3ea; overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  .shade { position: fixed; inset: 0; background: linear-gradient(90deg, rgb(5 6 14 / 0.82), rgb(5 6 14 / 0.62) 32%, transparent 58%); opacity: 0; }
+  .text { position: fixed; left: 6vw; top: 0; height: 100vh; width: 34vw; display: grid; align-content: center; gap: 1.125rem; opacity: 0; visibility: hidden; }
+  h1, h2 { font-weight: 600; font-stretch: 75%; letter-spacing: -0.025em; line-height: 0.95; }
+  h1 { font-size: clamp(3rem, 7vw, 8.5rem); }
+  h2 { font-size: clamp(2.5rem, 5vw, 6rem); }
+  p { max-width: 27em; text-wrap: pretty; }
+  a { color: inherit; font-weight: 600; text-underline-offset: 0.25em; }
+  .links { display: flex; gap: 1.5rem; }
+</style>
+</head>
+<body>
+<canvas aria-hidden="true"></canvas>
+<div class="shade"></div>
+<div class="text" data-z="0"><h1>Pierre Demessence</h1><p>Software developer. I build web apps, game engines and simulated worlds.</p></div>
+<div class="text" data-z="8"><h2>ProcUniverse</h2><p>A universe to zoom through, from the cosmic web down to planets on Keplerian orbits. A single seed generates all of it.</p><p class="links"><a href="https://corniflex.itch.io/procuniverse">Play on itch.io</a><a href="https://github.com/Pierre-Demessence/ProcUniverse">Code</a></p></div>
+<div class="text" data-z="14"><h2>ProcPlanet</h2><p>An Earth-like planet grown from a seed. Plates raise mountains, winds carry rain inland, rivers cut valleys, and the climate decides the biomes.</p><p class="links"><a href="https://github.com/Pierre-Demessence/ProcPlanet">Code</a></p></div>
+<div class="text" data-z="21"><h2>CorniSand</h2><p>A falling-sand sandbox with more than 30 materials. Each has its own density, heat conduction and melting point, and the whole simulation runs in WebGPU compute shaders.</p><p class="links"><a href="https://pierre.demessence.fr/CorniSand/">Play</a><a href="https://github.com/Pierre-Demessence/CorniSand">Code</a></p></div>
+<div class="text" data-z="27"><h2>And back at my desk</h2><p>I led development at a cloud gaming company for seven years. On my own time I write engines, simulations and games.</p><p class="links"><a href="https://github.com/Pierre-Demessence">GitHub</a><a href="https://www.linkedin.com/in/pierre-demessence">LinkedIn</a></p></div>
+<div class="track" style="height: 1400vh"></div>
+<script type="module">
+const PERIOD = 32;
+const STOPS = [0, 8, 14, 21, 27, PERIOD];
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+// One program per layer: compiled as a single one, they take 14 s and block the page.
+const common = `#version 300 es
+precision highp float;
+uniform vec2 u_res; uniform float u_z; uniform float u_shift; uniform sampler2D u_scene; out vec4 o;
+#define R(a) mat2(cos(a),-sin(a),sin(a),cos(a))
+float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec2 h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
+float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y); }
+float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0,1);
+  return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z); }
+float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*ns(p); p=R(.6)*p*2.03+7.1; a*=.5; } return s; }
+float f3(vec3 p,int n){ float a=.5,s=0.; for(int i=0;i<n;i++){ s+=a*n3(p); p=p*2.03+3.7; a*=.5; } return s; }
+float box(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+float px; // size of a pixel in the layer being drawn
+float cov(float d){ return clamp(.5-d/px,0.,1.); }
+void put(inout vec3 c, vec3 k, float d){ c=mix(c,k,cov(d)); }
+void shade(inout vec3 c, float d, float soft, float k){ c*=1.-k*smoothstep(soft,-soft*.3,d); }
+
+vec3 stars(vec2 q, float den, float seed){
+  vec3 c=vec3(0);
+  for(int i=0;i<3;i++){ float s=den*(1.+float(i)*1.4); vec2 g=q*s+seed+float(i)*17.; vec2 id=floor(g), f=fract(g)-.5; vec2 r=h2(id);
+    float m=pow(h1(id+3.),14.); float d=length(f-(r-.5)*.8)/(s); float w0=.0016/(1.+float(i)), w=max(px*.75,w0);
+    c+=mix(vec3(.65,.78,1.),vec3(1.,.82,.6),r.x)*(m*2.4+.05*step(.6,r.y))*exp(-d*d/(w*w))*min(1.,pow(w0*2.2/w,1.6)); }
+  return c;
+}
+vec3 galaxy(vec2 q){
+  vec3 c=vec3(.006,.007,.018)+stars(q,9.,3.);
+  // The arm that holds our star passes through the middle of the picture.
+  vec2 p=R(-.35)*(q-vec2(.30,.14)); p.y*=1.55; float r=length(p), a=atan(p.y,p.x);
+  float l=log(max(r,.001))*3.1; vec2 sw=R(l*.92)*(p/max(r,.001))*(1.+r*1.5);
+  float cloud=fb(sw*2.2+r*2.), fine=fb(p*14.+sw*3.);
+  float arm=pow(.5+.5*cos(2.*a+l*1.85-1.1),1.7);
+  float disc=exp(-r*2.3);
+  float gas=arm*disc*(.35+1.3*cloud*fine*2.);
+  float dust=smoothstep(.46,.66,fb(sw*4.1+9.+r*5.))*smoothstep(.95,.1,r)*smoothstep(.03,.2,r);
+  vec3 k=mix(vec3(1.,.66,.36),vec3(.36,.52,1.),smoothstep(.05,.62,r));
+  c+=k*gas*1.75*(1.-.78*dust);
+  c+=vec3(1.,.28,.42)*pow(max(0.,fine-.42),1.4)*arm*disc*3.4*smoothstep(.12,.3,r);
+  c+=vec3(1.,.80,.55)*(1.5*exp(-r*r*70.)+.42*exp(-r*7.))*(1.-.45*dust);
+  c+=stars(p+4.,26.,40.)*disc*(arm+.25)*1.7;
+  return c;
+}
+vec3 globe(vec2 p, vec2 sun, vec3 a, vec3 b, float s){ float r2=dot(p,p); vec3 n=vec3(p,sqrt(max(0.,1.-r2)));
+  float l=max(0.,dot(n,normalize(vec3(sun,.45)))); return mix(a,b,f3(n*vec3(1.2,4.,1.2)*s+s*7.,4))*(l*1.15+.015); }
+vec3 solar(vec2 q){
+  vec3 c=vec3(.004,.005,.014)+stars(q,7.,81.)*.8+vec3(.018,.013,.04)*fb(q*1.4+3.)*(1.-.75*smoothstep(8.5,12.,u_z));
+  vec2 s=q-vec2(1.02,.62); float d=length(s*vec2(1.,1.));
+  c+=vec3(1.,.62,.25)*(.018/(d*d+.012))+vec3(1.,.9,.7)*smoothstep(.135,.12,d)*3.;
+  for(int i=0;i<6;i++){ float R0=i==2?length(vec2(1.02,.62)):.34+float(i)*.42+float(i*i)*.035;
+    c+=vec3(.55,.62,.9)*.34*smoothstep(px*1.3,0.,abs(d-R0))*(.35+.65*smoothstep(-1.,1.,cos(atan(s.y,s.x)-3.7+float(i)))); }
+  vec2 u=normalize(-s);
+  #define PL(P,RR,A,B,S) { vec2 v=(q-(P))/RR; if(dot(v,v)<1.) c=globe(v,normalize(vec2(1.02,.62)-(P)),A,B,S); }
+  PL(vec2(.62,.50),.022,vec3(.7,.6,.5),vec3(.4,.3,.25),3.)
+  PL(vec2(.98,-.18),.034,vec3(1.,.75,.45),vec3(.8,.45,.2),2.)
+  PL(vec2(.62,-.98),.030,vec3(.9,.35,.2),vec3(.5,.2,.12),4.)
+  { vec2 v=(q-vec2(-.62,.58)); vec2 e=R(.4)*v; e.y*=3.1; float rr=length(e);
+    float ring=smoothstep(.13,.135,rr)*smoothstep(.235,.23,rr)*(.55+.45*sin(rr*260.));
+    if(!(e.y<0.)) c=mix(c,vec3(.85,.7,.5)*.7,ring*.8);
+    v/=.095; if(dot(v,v)<1.) c=globe(v,vec2(.9,.1),vec3(1.,.85,.62),vec3(.75,.5,.3),1.3);
+    if(e.y<0.) c=mix(c,vec3(.85,.7,.5)*.8,ring*.85); }
+  return c;
+}
+float height(vec3 n){ float h=f3(n*1.9+vec3(2.3,.4,5.1),7)*.72+f3(n*5.+1.,5)*.28; return h-.17*smoothstep(.93,1.,n.z)*0.-.2*smoothstep(.12,.0,length(n.xy)); }
+vec4 planet(vec2 q){
+  const float RAD=.74; vec2 p=q/RAD; float r=length(p); vec3 S=normalize(vec3(.72,.44,.62));
+  float al=cov((r-1.)*RAD);
+  float rim=max(0.,dot(normalize(vec3(p,.25)),S)*.6+.45);
+  vec3 halo=vec3(.25,.55,1.)*exp(-max(0.,r-1.)*22.)*rim*.6*step(1.,r);
+  if(r>=1.) return vec4(halo,clamp(length(halo),0.,1.)*.0);
+  vec3 n=vec3(p,sqrt(1.-r*r)); float h=height(n); float e=.006;
+  vec3 tx=normalize(vec3(n.z,0,-n.x)), ty=cross(n,tx);
+  vec2 g=vec2(height(normalize(n+tx*e))-h,height(normalize(n+ty*e))-h)/e;
+  float land=smoothstep(.44,.447,h);
+  vec3 bn=normalize(n-(tx*g.x+ty*g.y)*.09*land);
+  float l=max(0.,dot(bn,S)), day=smoothstep(-.08,.25,dot(n,S));
+  float lat=abs(n.y+.12*(h-.5)), dry=f3(n*3.+20.,4);
+  vec3 sea=mix(vec3(.004,.028,.10),vec3(.02,.20,.27),smoothstep(.30,.445,h));
+  vec3 gr=mix(vec3(.055,.14,.035),vec3(.36,.27,.12),smoothstep(.44,.58,dry)); gr=mix(gr,vec3(.25,.21,.17),smoothstep(.54,.61,h)); gr=mix(gr,vec3(.5,.42,.25),smoothstep(.458,.446,h));
+  gr=mix(gr,vec3(.85,.9,.95),max(smoothstep(.62,.66,h),smoothstep(.76,.84,lat)));
+  vec3 c=mix(sea,gr,land)*(l*1.5+.012);
+  c+=(1.-land)*vec3(1.,.85,.6)*pow(max(0.,dot(reflect(-S,n),vec3(0,0,1))),42.)*.55;
+  float cl=smoothstep(.50,.72,f3(n*vec3(2.6,4.4,2.6)+vec3(f3(n*3.,4)*1.6,0,0),7));
+  float cs=smoothstep(.50,.72,f3((n+S*.018)*vec3(2.6,4.4,2.6)+vec3(f3(n*3.,4)*1.6,0,0),6));
+  c*=1.-.4*cs*(1.-cl); c=mix(c,vec3(1.)*(max(0.,dot(n,S))*1.25+.012),cl*.92*smoothstep(.05,.16,r));
+  float fr=pow(1.-n.z,2.6); c=mix(c,vec3(.22,.50,1.)*day*1.1,fr*.85);
+  return vec4(c,al);
+}
+// Seen from above, light from the lower left at sunset.
+const vec2 SH=vec2(.72,.52);
+float coast(vec2 q){ return length(q*vec2(1.,1.18)-vec2(.02,0.))-.47-.16*(fb(q*2.6+4.)-.5)*2.-.03*(fb(q*11.)-.5); }
+float fbLow(vec2 p){ float a=.5,s=0.; for(int i=0;i<3;i++){ s+=a*ns(p); p=R(.6)*p*2.03+7.1; a*=.5; } return s+.06; }
+float coastLow(vec2 q){ return length(q*vec2(1.,1.18)-vec2(.02,0.))-.47-.32*(fbLow(q*2.6+4.)-.5); }
+void tree(inout vec3 c, vec2 q, float s, float keep){
+  for(int pass=0;pass<2;pass++) for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 id=floor(q/s)+vec2(x,y); vec2 r=h2(id+s*91.); vec2 m=(id+.5+(r-.5)*.8)*s;
+    float w=coastLow(m); if(w>-.10||length(m-vec2(.01,-.01))<keep||fbLow(m*5.+2.)<.40) continue; float R0=s*(.40+.26*r.y); vec2 v=q-m;
+    if(pass==0) shade(c,length(v-SH*R0*.95)-R0*.95,R0*.35,.62);
+    else { float d=length(v)-R0*(1.+.10*sin(atan(v.y,v.x)*7.+r.x*9.)); float l=dot(v/R0,-normalize(SH))*.5+.5; vec3 k=mix(vec3(.012,.05,.028),vec3(.24,.27,.06),l*l)*(.75+.5*r.x)*(.8+.5*ns(q/s*7.)); put(c,k,d); } }
+}
+vec3 island(vec2 q){
+  float d=coast(q); vec2 e=vec2(.004,0);
+  float w=fb(q*22.+fb(q*9.)*2.); float wx=fb((q+e)*22.+fb((q+e)*9.)*2.)-w;
+  vec3 c=mix(vec3(.02,.33,.36),vec3(.006,.055,.13),smoothstep(.0,.42,d+.06*w)); c=mix(vec3(.10,.50,.46),c,smoothstep(0.,.09,d));
+  c+=vec3(1.,.62,.36)*min(.5,pow(max(0.,wx*14.+.30),3.)*.32)*smoothstep(0.,.3,d)*smoothstep(.006,.002,px);
+  float foam=smoothstep(.012,0.,abs(d-.022-.018*fb(q*8.)))*smoothstep(.35,.6,w)+smoothstep(.006,0.,abs(d-.004)); c=mix(c,vec3(.9,.86,.82),clamp(foam,0.,1.)*.8);
+  vec3 sand=mix(vec3(.62,.42,.24),vec3(.74,.54,.33),ns(q*160.)*.5+fb(q*30.)*.5); sand*=mix(.62,1.,smoothstep(0.,-.03,d));
+  put(c,sand,d);
+  float gd=d+.075+.05*(fb(q*9.+3.)-.5); vec3 grass=mix(vec3(.10,.15,.04),vec3(.26,.25,.07),fb(q*14.)); grass*=.75+.5*ns(q*240.); c=mix(c,grass,smoothstep(.006,-.006,gd));
+  float path=abs(q.x+.05*sin(q.y*16.)-.02)-.011; if(q.y<-.07) c=mix(c,sand*.9,smoothstep(.004,-.003,path)*smoothstep(-.02,-.10,gd+.1));
+  // Jetty.
+  vec2 j=q-vec2(.02,-.50); shade(c,box(j-vec2(.012,-.0),vec2(.014,.12),.002),.01,.45); float jd=box(j,vec2(.012,.12),.001); put(c,vec3(.40,.25,.15)*(.7+.3*step(.25,fract(q.y*90.))),jd);
+  tree(c,q,.075,.16); tree(c,q+vec2(.3,.7)*0.,.045,.135);
+  // House with a skylight in the middle.
+  vec2 u=q; vec2 B=vec2(.092,.066);
+  c+=vec3(1.,.50,.16)*.34*exp(-max(0.,box(u,B,.0))*22.)*(1.-cov(box(u,B,0.)));
+  shade(c,box(u-SH*.035,B,.004),.012,.7);
+  float tile=.82+.18*smoothstep(.0,.25,fract(abs(u.y)*150.))+.12*(h1(floor(vec2(u.x*110.+floor(abs(u.y)*150.)*.5,u.y*150.)))-.5);
+  vec3 roof=(u.y<0.?vec3(.62,.20,.10):vec3(.30,.085,.06))*tile; put(c,roof,box(u,B,.003)); put(c,vec3(.72,.34,.2),box(u,vec2(.092,.0022),.001));
+  vec2 k=u-vec2(-.062,.034); shade(c,box(k-SH*.02,vec2(.010),.001),.006,.6); put(c,vec3(.45,.30,.25),box(k,vec2(.010),.001)); put(c,vec3(.03),box(k,vec2(.006),.001));
+  return c;
+}
+vec3 room(vec2 q){ // desk from above, unit = half the skylight's height
+  float pl=floor(q.x*3.4); vec3 c=mix(vec3(.20,.095,.045),vec3(.30,.155,.075),h1(vec2(pl,floor(q.y*.8+h1(vec2(pl))*5.))))*(.82+.3*fb(vec2(q.x*30.,q.y*2.5))); c*=.55+.45*smoothstep(0.,.03,abs(fract(q.x*3.4)-.5)*-1.+.5);
+  float rug=length((q-vec2(.1,-.95))*vec2(.8,1.))-.75; shade(c,rug-.02,.04,.4); put(c,vec3(.50,.12,.07),rug); put(c,vec3(.75,.50,.28),abs(rug+.10)-.018);
+  vec2 dk=q-vec2(0.,.12); shade(c,box(dk-vec2(.10,-.12),vec2(1.12,.60),.03),.12,.75);
+  vec3 wood=mix(vec3(.56,.34,.17),vec3(.72,.48,.27),fb(vec2(q.x*3.,q.y*34.)+fb(q*3.)*2.)); put(c,wood,box(dk,vec2(1.12,.60),.03));
+  #define OBJ(P,B,RR,H) shade(c,box(q-(P)-vec2(H,-H),B,RR),H*.8,.6)
+  // Laptop: screen lies back flat, so that it faces the viewer.
+  OBJ(vec2(0.,.02),vec2(.40,.27),.03,.05); put(c,vec3(.045,.047,.055),box(q-vec2(0.,.02),vec2(.40,.27),.03)); put(c,vec3(.012),box(q-vec2(0.,.02),vec2(.385,.255),.02));
+  OBJ(vec2(0.,-.345),vec2(.40,.085),.02,.02); put(c,vec3(.55,.55,.57),box(q-vec2(0.,-.345),vec2(.40,.085),.02));
+  vec2 kq=(q-vec2(0.,-.345)); if(box(kq,vec2(.375,.068),0.)<0.){ vec2 g=kq*vec2(18.7,22.); vec2 f=abs(fract(g)-.5); put(c,vec3(.05,.05,.06),(max(f.x,f.y)-.41)/20.); }
+  // Mug, notebook, pen, plant, lamp.
+  vec2 m=q-vec2(.68,.08); shade(c,length(m-vec2(.05,-.05))-.10,.05,.6); put(c,vec3(.80,.30,.14),length(m)-.10); put(c,vec3(.80,.30,.14),box(m-vec2(.12,0.),vec2(.04,.022),.02)); put(c,vec3(.10,.035,.015),length(m)-.082); c+=vec3(.35,.2,.1)*cov(length(m-vec2(-.025,.03))-.018)*.6;
+  vec2 b=R(.22)*(q-vec2(-.74,-.12)); shade(c,box(b-vec2(.03,-.03),vec2(.17,.23),.015),.03,.55); put(c,vec3(.10,.24,.26),box(b,vec2(.17,.23),.015)); put(c,vec3(.86,.80,.70),box(b-vec2(.012,.0),vec2(.15,.215),.005)); if(box(b,vec2(.12,.18),0.)<0.) c*=1.-.35*smoothstep(.09,.05,abs(fract(b.y*26.)-.5));
+  vec2 pn=R(-.9)*(q-vec2(-.70,-.10)); shade(c,box(pn-vec2(.02,.0),vec2(.012,.15),.01),.02,.5); put(c,vec3(.90,.58,.14),box(pn,vec2(.011,.15),.01));
+  vec2 pt=q-vec2(-.80,.48); shade(c,length(pt-vec2(.05,-.05))-.17,.08,.6); put(c,vec3(.78,.74,.68),length(pt)-.095);
+  for(int i=0;i<11;i++){ float a=float(i)*2.4; vec2 v=R(a)*pt; float L=.10+.09*h1(vec2(i,4)); v.x-=L; float lf=length(v*vec2(1.,2.7+h1(vec2(i))))-L*.95; shade(c,lf-.004,.015,.35); put(c,mix(vec3(.02,.10,.04),vec3(.13,.32,.10),h1(vec2(i,2)))*(.75+.5*smoothstep(.0,.01,abs(v.y))),lf); }
+  vec2 lp=q-vec2(.72,.52);
+  c*=.34+1.9*exp(-dot(lp,lp)*1.25)*vec3(1.25,.92,.58)+.22*exp(-dot(q,q)*3.)*vec3(.4,.6,1.4);
+  put(c,vec3(.10,.10,.11),box(R(-.5)*(lp-vec2(.12,.12)),vec2(.012,.2),.01)); put(c,vec3(1.,.66,.28)*1.5,length(lp)-.105); put(c,vec3(1.,.9,.66)*2.,length(lp)-.06);
+  return c;
+}
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+
+const vec2 SKY=vec2(.0175,.0175);          // half size of the skylight, in island units
+const float ROOM=5.60;                      // room units are 2^-5.6 of an island unit
+vec2 at(vec2 p, float s){ px=2./u_res.y*exp2(s-u_z); return p*exp2(s-u_z); }
+vec2 view(){ vec2 p=(gl_FragCoord.xy*2.-u_res)/u_res.y; p.x-=u_shift; return p; }
+`;
+// The screen in the room shows the galaxy at this depth: 21 + log2(1 / (skylight / 0.96 * 0.255)).
+const LOOP = 21 + Math.log2(0.96 / (0.0175 * 0.255));
+/** Drawn in this order. Colours are premultiplied, and `when` says at which depths a layer shows. */
+const layers = [
+  { when: z => z < 8, main: 'o=vec4(galaxy(at(view(),0.)),1);' },
+  { when: z => z > 2.5 && z < 14.5, main: 'vec2 p=view(); float a=smoothstep(3.,5.6,u_z+.8*(1.-min(length(p),1.))); o=vec4(solar(at(p,8.))*a,a);' },
+  { when: z => z > 7 && z < 20.5, main: 'vec2 q=at(view(),14.); if(length(q)>1.6) discard; vec4 k=planet(q); o=k.a==0.?vec4(k.rgb*smoothstep(8.,10.,u_z),0):vec4(k.rgb*k.a,k.a);' },
+  { when: z => z > 16.5, main: `vec2 q=at(view(),21.); vec3 c=island(q); float a=smoothstep(17.6,19.4,u_z);
+    if(u_z>21.){ float sd=box(q,SKY*vec2(1.7,1.),.0012); if(sd<.01){ shade(c,sd-.0012,.002,.5); put(c,vec3(.55,.50,.46),sd-.0016); } } o=vec4(c*a,a);` },
+  { when: z => z > 16 && z < 21, main: `vec2 p=view(); float z=u_z, t=(z-16.)/5., a=0.;
+    for(int i=0;i<3;i++){ float s=17.6+float(i)*1.1; vec2 q=at(p,s)+float(i)*3.1; float f=smoothstep(s-2.2,s-.6,z)*smoothstep(s+2.,s+.5,z); float d=smoothstep(.40,.72,fb(q*1.7+float(i)*9.)); a=max(a*(1.-d*f)+d*f,a); }
+    a*=.96*smoothstep(1.,.7,abs(t-.45)*2.); o=vec4(vec3(1.,.80,.68)*(.72+.35*fb(p*2.+z))*a,a);` },
+  { when: z => z > 21, main: `vec2 q=at(view(),21.); float sd=box(q,SKY*vec2(1.7,1.),.0012); if(sd>.01) discard; float m=cov(sd);
+    px*=.96/SKY.y; vec3 k=room(q/SKY.y*.96+vec2(0.,.02))*.8; o=vec4(mix(vec3(1.,.62,.26)*1.25,k,smoothstep(22.5,24.5,u_z))*m,m);` },
+  // The laptop shows the page itself, one turn of the loop further. It fills the window before the page jumps back.
+  { when: z => z > 22.5, main: `vec2 q=at(view(),${LOOP.toFixed(5)}); float a=max(cov(box(q,vec2(1.5098,1.),.0784))*smoothstep(22.5,24.5,u_z),smoothstep(27.4,28.5,u_z)); if(a==0.) discard; o=vec4(galaxy(q)*a,a);` },
+];
+const finish = 'vec3 c=texelFetch(u_scene,ivec2(gl_FragCoord.xy),0).rgb; c=aces(c*1.12); c=pow(c,vec3(1./2.2)); c+=(h1(gl_FragCoord.xy)-.5)/160.; o=vec4(c,1);';
+const parallel = gl.getExtension('KHR_parallel_shader_compile');
+gl.getExtension('EXT_color_buffer_float');
+const shader = (type, src) => { const it = gl.createShader(type); gl.shaderSource(it, src); gl.compileShader(it); return it; };
+const vertex = shader(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}');
+function build(main) {
+  const program = gl.createProgram(), fragment = shader(gl.FRAGMENT_SHADER, `${common}void main(){ ${main} }`);
+  gl.attachShader(program, vertex); gl.attachShader(program, fragment); gl.linkProgram(program);
+  let u = null;
+  return {
+    /** Asks for the result only once the browser has it: asking earlier would block the page. */
+    ready() {
+      if (u) return true;
+      if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return false;
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(fragment) || gl.getProgramInfoLog(program));
+      u = Object.fromEntries(['u_res', 'u_z', 'u_shift'].map(n => [n, gl.getUniformLocation(program, n)]));
+      return true;
+    },
+    draw() {
+      gl.useProgram(program);
+      gl.uniform2f(u.u_res, canvas.width, canvas.height); gl.uniform1f(u.u_z, z); gl.uniform1f(u.u_shift, innerWidth / innerHeight * 0.36);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
+const final = build(finish);
+for (const layer of layers) layer.program = build(layer.main);
+const scene = gl.createTexture(), target = gl.createFramebuffer();
+gl.bindTexture(gl.TEXTURE_2D, scene);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+const texts = [...document.querySelectorAll('.text')];
+const shadeEl = document.querySelector('.shade');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = t => t * t * (3 - 2 * t);
+const stops = [0, 8, 14, 21, 26.6, LOOP];
+let z = 0, drawn = NaN, dirty = true, loaded = false;
+
+function resize() {
+  const ratio = Math.min(devicePixelRatio, 1.5);
+  canvas.width = innerWidth * ratio; canvas.height = innerHeight * ratio;
+  gl.viewport(0, 0, canvas.width, canvas.height); dirty = true;
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, canvas.width, canvas.height, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, scene, 0);
+}
+addEventListener('resize', resize); resize();
+
+/** Scroll position to depth. The zoom rests at each stop, so nothing moves behind the text. */
+function depth(s) {
+  const i = Math.min(stops.length - 2, Math.floor(s)), t = s - i;
+  return stops[i] + (stops[i + 1] - stops[i]) * smooth(clamp((t - 0.14) / 0.72, 0, 1));
+}
+history.scrollRestoration = 'manual'; scrollTo(0, 0);
+let eased = 0, intro = 0, last = 0;
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+  if (!final.ready()) return;
+  if (!loaded) { dirty = true; loaded = layers.filter(l => l.program.ready()).length === layers.length; }
+  const room = document.documentElement.scrollHeight - innerHeight;
+  // At the end the picture is the same as at the start, so the page can jump back unseen.
+  if (scrollY >= room - 1) { scrollTo(0, 1); eased -= stops.length - 1; }
+  const s = scrollY / room * (stops.length - 1);
+  if (intro < 1) {
+    // The galaxy waits for the other layers, then turns out to be the picture on the laptop.
+    if (loaded) intro = Math.min(1, intro + dt / 5);
+    const t = intro < 0.08 ? 0 : (intro - 0.08) / 0.92;
+    z = (loaded ? LOOP : 0) * (1 - (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2));
+    if (scrollY > 40) intro = 1;
+  } else {
+    eased += (s - eased) * (1 - Math.exp(-dt * 7));
+    if (Math.abs(s - eased) < 0.0004) eased = s;
+    z = eased < 0 ? depth(eased + stops.length - 1) : depth(eased);
+  }
+  let most = 0;
+  texts.forEach((text, i) => {
+    const d = Math.abs((eased < -0.5 ? eased + stops.length - 1 : eased) - i);
+    const seen = intro < 1 ? (i ? 0 : clamp((intro - 0.86) / 0.14, 0, 1)) : clamp(1.6 - d / 0.13, 0, 1);
+    text.style.opacity = seen; text.style.visibility = seen ? 'visible' : 'hidden'; most = Math.max(most, seen);
+  });
+  shadeEl.style.opacity = most;
+  if (z !== drawn || dirty) {
+    drawn = z; dirty = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND);
+    for (const { when, program } of layers) if (when(z) && program.ready()) program.draw();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND); final.draw();
+  }
+}
+requestAnimationFrame(tick);
+window.probe = (value) => { intro = 1; const i = stops.findIndex((_, k) => value < stops[k + 1]); let lo = i, hi = i + 1; for (let n = 0; n < 40; n++) { const m = (lo + hi) / 2; depth(m) < value ? lo = m : hi = m; } eased = lo; scrollTo(0, lo / (stops.length - 1) * (document.documentElement.scrollHeight - innerHeight)); };
+</script>
+</body>
+</html>
