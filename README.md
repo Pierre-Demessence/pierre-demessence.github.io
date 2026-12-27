@@ -1,22 +1,31 @@
 # pierre.demessence.fr
 
-The personal site of Pierre Demessence, where the page is a physics simulation. Glowing liquid pours over the headings, lights them, and changes behaviour with each project.
+Personal portfolio and project showcase built with [Astro](https://astro.build).
 
-[![The name Pierre Demessence in carved letters, lit by glowing liquid pouring over them](public/og.jpg)](https://pierre.demessence.fr)
+**Live**: [pierre.demessence.fr](https://pierre.demessence.fr)
 
-**[Open the site](https://pierre.demessence.fr)**, then press and hold to lift the liquid, or choose "Look inside" to see the simulation's buffers.
+## Quick Start
 
-The fluid and the lighting are written from scratch in TypeScript and WebGL2: [how the simulation works](docs/technical/simulation.md).
-
-## Run it
-
-Requires Node 22.23.4 or later.
-
-```sh
+```bash
 npm install
-npm run dev
+npm run dev       # local dev server at localhost:4321
+npm run build     # production build to dist/
+npm run preview   # preview production build locally
 ```
 
-## Browser support
+## Project Structure
 
-The simulation needs WebGL2 and a graphics card. Without them, the page shows the same content as plain text on a dark background. With reduced motion turned on in the system settings, the liquid stays still.
+```text
+src/
+  components/   # Reusable Astro components (Header, Footer, ProjectCard)
+  data/         # TypeScript data files (projects list)
+  layouts/      # Page layouts (BaseLayout)
+  pages/        # File-based routing (index, projects)
+  styles/       # Global CSS and design tokens
+public/         # Static assets (favicon, CNAME)
+```
+
+## Deployment
+
+Pushes to `master` trigger automatic deployment to GitHub Pages
+via the workflow in `.github/workflows/deploy.yml`.

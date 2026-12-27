@@ -1,13 +1,10 @@
-export interface Job {
+export interface Experience {
   role: string;
   company: string;
   location: string;
-  /** First and last month, `YYYY-MM`. */
-  from: string;
-  to: string;
+  period: string;
   description: string;
   highlights: string[];
-  link?: { label: string; url: string };
 }
 
 export interface Education {
@@ -15,120 +12,103 @@ export interface Education {
   school: string;
   location: string;
   period: string;
+  description?: string;
 }
 
-export const experience: Job[] = [
+export const experience: Experience[] = [
   {
     role: 'Software Lead Developer',
     company: 'Yuzu.hr',
     location: 'Remote',
-    from: '2025-03',
-    to: '2025-09',
+    period: 'Mar 2025 - Sep 2025',
     description: 'Contract engagement leading software development.',
     highlights: [
-      'Migrated the whole codebase from JavaScript to TypeScript and removed its duplication',
+      'Refactored the codebase to eliminate duplication and migrated all JavaScript to TypeScript',
       'Built new features for the organisation and individual dashboards',
-      'Wrote the engine that generates PDF reports',
+      'Implemented a PDF report generation engine',
     ],
   },
   {
     role: 'Lead Developer',
     company: 'CareGame',
     location: 'Paris, France',
-    from: '2017-10',
-    to: '2025-02',
-    description: 'Cloud gaming platform that streams Android games to mobile browsers.',
+    period: 'Oct 2017 - Feb 2025',
+    description: 'Cloud gaming platform streaming Android games to mobile browsers.',
     highlights: [
-      'Built the first prototype that streamed and controlled Android games on mobile',
-      'Built the back end, the CMS and the customer-facing web app',
-      'Managed the team and its Kanban',
-      'Technical contact for partners',
+      'Built the initial streaming prototype for Android game diffusion and control on mobile',
+      'Implemented the back-end, CMS, and customer-facing Web App',
+      'Team management and Kanban JIRA project management',
+      'Technical referent for contacts with partners',
     ],
-    link: {
-      label: 'Press coverage',
-      url: 'https://www.hardwarezone.com.sg/mobile/telco/tech-news-starhub-mobile-gaming-caregame-onmobile-price',
-    },
   },
   {
     role: 'Unity Developer',
     company: 'Le Schmilblick',
     location: 'Paris, France',
-    from: '2016-10',
-    to: '2017-10',
-    description: 'Quiz game for Android and iOS, made with Unity and Azure PlayFab.',
-    highlights: [],
+    period: 'Oct 2016 - Oct 2017',
+    description: 'Development of an Android and iOS quiz mobile game in Unity.',
+    highlights: [
+      'Built mobile game using Unity and Azure PlayFab',
+    ],
   },
   {
-    role: 'Web Developer',
+    role: 'Web Development Intern',
     company: 'Le Schmilblick',
     location: 'Paris, France',
-    from: '2016-01',
-    to: '2016-10',
-    description: 'A contract on the MEAN stack, then an internship.',
+    period: 'May 2016 - Oct 2016',
+    description: 'Full-stack web development for a weekly webzine and a charitable gaming platform.',
     highlights: [
-      'Built a weekly webzine with its back end and editorial panel',
-      'Built a charity quiz platform with secure payments and a CMS',
+      'Developed a weekly webzine with its back-end and editorial panel',
+      'Built a charitable quiz-based gaming platform with payment security and CMS',
+    ],
+  },
+  {
+    role: 'MEAN Stack Developer',
+    company: 'Le Schmilblick',
+    location: 'Paris, France',
+    period: 'Jan 2016 - May 2016',
+    description: 'Contract work on a webzine platform and quiz-based gaming application.',
+    highlights: [
+      'Developed a weekly webzine, back-end, and editorial panel',
+      'Built a quiz-based gaming platform with front-end, back-end, and payment security',
     ],
   },
   {
     role: 'Teacher',
     company: 'Coding Academy by Epitech',
     location: 'Paris, France',
-    from: '2015-09',
-    to: '2016-02',
-    description: 'Taught C and web development to about 15 people changing careers.',
+    period: 'Sep 2015 - Feb 2016',
+    description: 'Pedagogical assistant for students in professional retraining.',
     highlights: [
-      'Covered HTML, CSS, JavaScript, PHP and Symfony, Ruby on Rails and the MEAN stack',
-      'Wrote the lessons and sample projects',
+      'Taught C and web technologies: HTML/CSS/JS, PHP & Symfony, Ruby on Rails, MEAN stack',
+      'Created lessons and sample projects for ~15 students',
     ],
   },
   {
-    role: 'Teaching Assistant',
+    role: 'Teacher - Astek',
     company: 'Epitech',
     location: 'Paris, France',
-    from: '2014-09',
-    to: '2015-02',
-    description: 'Helped students through the intensive bootcamp and graded their projects.',
-    highlights: [],
+    period: 'Sep 2014 - Feb 2015',
+    description: 'Teaching assistant during the Epitech "piscine" and student projects.',
+    highlights: [
+      'Assisted students with projects and intensive bootcamp sessions',
+      'Graded projects and analyzed student questions',
+    ],
   },
 ];
 
 export const education: Education[] = [
   {
     degree: 'Master\'s Degree in Computer Science',
-    school: 'Epitech, European Institute of Technology',
+    school: 'Epitech - European Institute of Technology',
     location: 'Paris, France',
-    period: '2013 – 2016',
+    period: '2013 - 2016',
+    //description: 'Activities: Astek, Aspic, Teaching Assistant.',
   },
   {
     degree: 'Two-Year Technical Degree in Computer Science',
     school: 'University of Reims Champagne-Ardenne',
     location: 'Reims, France',
-    period: '2011 – 2013',
+    period: '2011 - 2013',
   },
 ];
-
-export const skills = [
-  { group: 'Front end', items: ['TypeScript', 'JavaScript', 'React', 'Vue', 'Svelte', 'Angular'] },
-  { group: 'Back end and tools', items: ['Node.js', 'Docker', 'AWS', 'Linux', 'Git'] },
-  { group: 'Games and graphics', items: ['C#', 'Unity', 'Rust', 'WebGPU', 'Three.js'] },
-];
-
-export function months({ from, to }: Job): number {
-  const [y1, m1] = from.split('-').map(Number) as [number, number];
-  const [y2, m2] = to.split('-').map(Number) as [number, number];
-  return (y2 - y1) * 12 + m2 - m1;
-}
-
-/** Whole years, or months for a job shorter than a year. */
-export function duration(job: Job): string {
-  const total = months(job);
-  const [count, unit] = total < 12 ? [total, 'month'] : [Math.round(total / 12), 'year'];
-  return `${count} ${unit}${count === 1 ? '' : 's'}`;
-}
-
-export function period({ from, to }: Job): string {
-  const format = (month: string): string =>
-    new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-  return `${format(from)} – ${format(to)}`;
-}
