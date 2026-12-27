@@ -68,11 +68,11 @@ export function createToys(game) {
       }
       if (me.on?.ship || game.held || game.finale || m.gone) continue;
       const size = 34 * scale, dx = me.x - m.x;
-      if (Math.abs(dx) > (size + me.w) * 0.42 || me.y < m.y - size || me.y - me.h > m.y) continue;
+      if (Math.abs(dx) > (size + me.w) * 0.5 || me.y < m.y - size || me.y - me.h > m.y) continue;
       if (!me.on && me.vy > 60 && me.y < m.y - size * 0.25) {
-        m.gone = true; me.vy = -780; me.squash = -0.3; puff(m, '#a98bf5'); puff(m, '#ffc93c'); for (let i = 0; i < 3; i++) addCoin();
-      } else if (!(me.hurt > 0)) {
-        me.hurt = 0.8; me.on = null; me.thrown = true; me.vy = -520; me.vx = (Math.sign(dx) || 1) * 520;
+        m.gone = true; me.vy = game.jumping ? -980 : -560; me.leap = { from: m.y, hop: !game.jumping }; me.squash = -0.3; puff(m, '#a98bf5'); puff(m, '#ffc93c'); for (let i = 0; i < 3; i++) addCoin();
+      } else if (me.on && Math.abs(dx) < (size + me.w) * 0.36 && !(me.hurt > 0)) {
+        me.hurt = 0.8; me.on = null; me.thrown = true; me.leap = { from: m.y, hop: true }; me.vy = -520; me.vx = (Math.sign(dx) || 1) * 520;
         for (let i = 0; i < 4; i++) loseCoin(); puff({ x: me.x, y: me.y }, '#ffc93c');
       }
     }

@@ -116,7 +116,7 @@ let pose = {}, asleep = false, resting = false;
 const toys = createToys({
   me, layer, ground, crumble, goTo, wait: s => wait(s), fall: () => fall(), jump: () => jump(), bit: b => bits.push(b),
   get G() { return G; }, get JUMP() { return JUMP; }, get byElement() { return byElement; }, get grounds() { return grounds; }, get stops() { return stops; }, get edge() { return edge; }, get pageEnd() { return pageEnd; },
-  get playing() { return playing; }, get finale() { return finale; }, get held() { return !!held; }, get time() { return time; }, get grains() { return grains.length; }, get pose() { return pose; }, get posed() { return posed; }, get asleep() { return asleep; }, get sitting() { return resting; },
+  get playing() { return playing; }, get finale() { return finale; }, get held() { return !!held; }, get jumping() { return JUMPS.some(code => keys.has(code)); }, get time() { return time; }, get grains() { return grains.length; }, get pose() { return pose; }, get posed() { return posed; }, get asleep() { return asleep; }, get sitting() { return resting; },
 });
 
 function resize() {
@@ -162,6 +162,9 @@ const BACK = 0.7;
 const wait = seconds => dt => (seconds -= dt) <= 0;
 const fall = () => () => !!me.on;
 const RUN = 500, JUMP = 1120, G = 2300, FALL = 1500, REACH = JUMP ** 2 / 2 / G * 0.93;
+// A jump rises for as long as the key is held, up to the height that JUMP would give. By himself he always holds.
+// A short press is a hop: it brings him back to the line he left, since the next one is too close to jump under.
+const LIFT = 760, HOLD = (JUMP ** 2 - LIFT ** 2) / 2 / G / LIFT, HOP = 0.12, JUMPS = ['Space', 'ArrowUp', 'KeyW'];
 const release = () => { pilot.left = pilot.right = pilot.down = false; };
 /** Runs towards `x`, and lets go early enough to slide to a stop there. */
 function steer(x) {
@@ -378,7 +381,8 @@ function physics(dt) {
 
   if (me.thrown && me.on && Math.abs(me.vx) < 15) me.thrown = false;
   buffer = Math.max(0, buffer - dt); me.coyote = me.on ? 0.09 : Math.max(0, me.coyote - dt);
-  if (buffer && me.coyote) { me.vy = -JUMP; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
+  const holding = !control || JUMPS.some(code => keys.has(code));
+  if (buffer && me.coyote) { me.vy = -LIFT; me.leap = { t: 0, from: me.y, rising: true, hop: false }; me.on = null; me.coyote = 0; buffer = 0; me.squash = -0.35; me.thrown = false; }
   const before = me.y;
   if (me.on) {
     const g = me.on; me.y = g.y + g.push;
@@ -388,10 +392,16 @@ function physics(dt) {
     } else if (g.zone === 'sand' && playing && !drag) { g.weight = (g.weight ?? 0) + dt; if (g.weight > 0.28) { crumble(g, 3.2); g.weight = 0; me.on = null; } }
   }
   if (!me.on) {
-    me.vy = Math.min(me.vy + G * dt, FALL); me.y += me.vy * dt;
+    const { leap } = me; let pull = dt;
+    if (leap?.rising) {
+      leap.t += dt;
+      if (!holding && leap.t > 0.05) { leap.rising = false; leap.hop = leap.t < HOP; me.vy *= 0.3; }
+      else { pull = clamp(leap.t - HOLD, 0, dt); if (me.vy >= 0) leap.rising = false; }
+    }
+    me.vy = Math.min(me.vy + G * pull, FALL); me.y += me.vy * dt;
     if (me.vy > 0 && !down) {
       let best = null;
-      for (const g of grounds) { const y = top(g); if (g.sand > 0 || g.hidden || me.x + me.w * 0.35 < g.x || me.x - me.w * 0.35 > g.x + g.w) continue; if (before <= y + 6 && me.y >= y && (!best || y < best.y)) best = { g, y }; }
+      for (const g of grounds) { const y = top(g); if (g.sand > 0 || g.hidden || leap?.hop && y < leap.from - 14 || me.x + me.w * 0.35 < g.x || me.x - me.w * 0.35 > g.x + g.w) continue; if (before <= y + 6 && me.y >= y && (!best || y < best.y)) best = { g, y }; }
       if (best) stand(best.g, me.vy);
     }
     if (LOST && me.y > scrollY + innerHeight + me.h * 1.5) { me.y = scrollY - 10; me.x = letters[0].x + Math.random() * (letters[split - 1].x + letters[split - 1].w - letters[0].x); me.vx = 0; me.vy = 0; }
@@ -399,7 +409,7 @@ function physics(dt) {
   }
 }
 function stand(g, speed) {
-  me.on = g; me.onX = g.x; me.vy = 0; if (speed) me.squash = Math.min(0.5, speed / 2200);
+  me.on = g; me.onX = g.x; me.vy = 0; me.leap = null; if (speed) me.squash = Math.min(0.5, speed / 2200);
   if (!g.hidden && !g.plain) g.speed += Math.min(speed * 0.42, 560);
   // The shock runs along the line.
   if (speed > 500 && g.word && !g.button) for (const o of grounds) {
@@ -610,7 +620,7 @@ addEventListener('keydown', (e) => {
     starting = true; const down = keys; toggle(true).then(() => { starting = false; if (pressed.has(e.code)) down.add(e.code); }); pressed.add(e.code); return;
   }
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
-  if (!e.repeat && ['Space', 'ArrowUp', 'KeyW'].includes(e.code)) buffer = 0.12;
+  if (!e.repeat && JUMPS.includes(e.code)) buffer = 0.12;
   if ((e.code === 'ArrowDown' || e.code === 'KeyS') && me.on && !e.repeat && !finale && !toys?.flying) dropDown();
   keys.add(e.code); pressed.add(e.code);
 });
@@ -627,7 +637,7 @@ addEventListener('scroll', () => { if (!playing) idle = 0; }, { passive: true })
 him.addEventListener('pointerdown', (e) => {
   if (act === 'enter' || finale || e.button) return;
   e.preventDefault(); him.setPointerCapture(e.pointerId); cancel();
-  held = { x: e.clientX, y: e.clientY, trail: [[e.timeStamp, e.clientX, e.clientY]] }; me.on = null; me.thrown = false; root.classList.add('holding');
+  held = { x: e.clientX, y: e.clientY, trail: [[e.timeStamp, e.clientX, e.clientY]] }; me.on = me.leap = null; me.thrown = false; root.classList.add('holding');
 });
 him.addEventListener('pointermove', (e) => { if (held) { held.x = e.clientX; held.y = e.clientY; held.trail.push([e.timeStamp, e.clientX, e.clientY]); held.trail = held.trail.filter(p => e.timeStamp - p[0] < 90); held.now = e.timeStamp; } });
 function letGo(e) {
