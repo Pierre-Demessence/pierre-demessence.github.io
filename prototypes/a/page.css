@@ -60,3 +60,18 @@ figure { clip-path: inset(0); transition: clip-path 0.7s cubic-bezier(0.2, 0.8, 
 ::view-transition-old(root) { animation: none; }
 ::view-transition-new(root) { animation: open 0.7s cubic-bezier(0.6, 0, 0.2, 1); }
 @keyframes open { from { clip-path: circle(0 at var(--cx) var(--cy)); } to { clip-path: circle(150vmax at var(--cx) var(--cy)); } }
+.facts { margin-top: 0.6em; font-size: 0.8em; color: var(--soft); }
+.picture { height: auto; background: none; }
+.picture img { display: block; width: 100%; height: auto; }
+.phone { height: auto; aspect-ratio: 2; border-radius: 2.25rem; background: #0b0a20; }
+.phone canvas { inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); border-radius: 1.4rem; }
+/* The frame of the phone is drawn over him, so that he passes behind it on his way in. */
+.bezel { position: absolute; left: 0; top: 0; border: 14px solid #0b0a20; border-radius: 2.25rem; }
+.play .bezel { border-color: #6d63ab; }
+.boat, .gold { position: absolute; left: 0; top: 0; }
+.tag { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font: 600 0.8125rem/1 system-ui, sans-serif; text-transform: uppercase; padding: 0.35em 0.7em 0.35em 0.55em; color: #1d1b18; background: #ff6b66; border-radius: 2px; box-shadow: 0 2px 5px rgb(0 0 0 / 0.35); }
+.about { padding: min(16vh, 7.5rem) 0; border-top: 1px solid var(--line); }
+.about > p { max-width: 32em; }
+.about dl { margin-top: 1.6em; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2em; }
+.about dt { font-size: 0.8em; color: var(--soft); }
+.about dd { margin: 0; }

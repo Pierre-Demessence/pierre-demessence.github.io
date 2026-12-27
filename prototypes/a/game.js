@@ -1,4 +1,5 @@
 import { drawHero, lookAt } from './hero.js';
+import { createToys } from './toys.js';
 
 await document.fonts.ready;
 await Promise.all([document.fonts.load('400 100px Newsreader'), document.fonts.load('400 20px Newsreader')]);
@@ -48,7 +49,7 @@ function readPage() {
     const stop = element.querySelector('.stop');
     if (stop) { const r = stop.getBoundingClientRect(); stops.push({ element: stop, g, x: r.left + r.width / 2 - box.left, y: baseline - size * 0.06 - g.y, r: Math.max(7, size * 0.1), size, state: 'free' }); }
   }
-  for (const rule of $('article, .end')) { const r = rule.getBoundingClientRect(); grounds.push(ground(rule, r.left, r.top + scrollY, r.width, 1, { plain: true })); }
+  for (const rule of $('article, .about, .end')) { const r = rule.getBoundingClientRect(); grounds.push(ground(rule, r.left, r.top + scrollY, r.width, 1, { plain: true })); }
   if (space) bodies.forEach((_, i) => grounds.push(ground(null, 0, -1e4, 0, 1, { plain: true, body: i })));
   for (const bar of $('.bars i')) { const r = bar.getBoundingClientRect(); grounds.push(ground(bar, r.left, r.top + scrollY, r.width, r.height, { bar: true, phase: grounds.length })); }
   for (const f of $('figure')) { const r = f.getBoundingClientRect(); zones.push({ kind: f.dataset.world, x: r.left, y: r.top + scrollY, w: r.width, h: r.height }); if (!f.classList.contains('bars')) grounds.push(ground(f, r.left, r.top + scrollY, r.width, 8, { plain: true })); }
@@ -57,10 +58,10 @@ function readPage() {
   // Its size is kept when its text changes, since he may be standing on it.
   if (invite) { if (!playing) { invite.style.minWidth = ''; invite.style.minWidth = `${Math.ceil(invite.offsetWidth)}px`; } invite.style.minHeight = `${invite.offsetHeight}px`; invite.style.scale = 1; const r = invite.getBoundingClientRect(); invite.style.scale = ''; grounds.push(ground(invite, r.left, r.top + scrollY, r.width, r.height, { word: true, button: true })); }
   if (!LOST) grounds.push(ground(null, edge.left - 200, pageEnd - 6, edge.width + 400, 6, { plain: true }));
-  layer.style.height = `${pageEnd}px`;
+  layer.style.height = `${pageEnd}px`; toys?.read();
   // Where he sits in each part of the page, and the trick he shows there once.
   const done = perches.map(p => p.done);
-  perches = $('article h2, .end h2').map(title => ({ g: byElement.get($('.w', title).at(-1)), f: 0.6, trick: title.closest('[data-trick]')?.dataset.trick }));
+  perches = $('article h2, .about h2, .end h2').map(title => ({ g: byElement.get($('.w', title).at(-1)), f: 0.6, trick: title.closest('[data-trick]')?.dataset.trick }));
   if (invite) perches.unshift({ g: grounds.find(g => g.button), f: 0.5 });
   perches.forEach((p, i) => { p.done = done[i]; });
 }
@@ -111,6 +112,12 @@ const pilot = { left: false, right: false, down: false };
 const keys = new Set(), mouse = { x: -1, y: -1 };
 let playing = false, act = LOST ? 'rest' : 'enter', grains = [], bits = [], time = 0, buffer = 0, idle = 0, scrollSpeed = 0, lastScroll = 0;
 let script = null, task = null, held = null, drag = null, link = null, finale = false;
+let pose = {}, asleep = false, resting = false;
+const toys = createToys({
+  me, layer, ground, crumble, goTo, wait: s => wait(s), fall: () => fall(), jump: () => jump(), bit: b => bits.push(b),
+  get G() { return G; }, get JUMP() { return JUMP; }, get byElement() { return byElement; }, get grounds() { return grounds; }, get stops() { return stops; }, get edge() { return edge; }, get pageEnd() { return pageEnd; },
+  get playing() { return playing; }, get finale() { return finale; }, get held() { return !!held; }, get time() { return time; }, get grains() { return grains.length; }, get pose() { return pose; }, get posed() { return posed; }, get asleep() { return asleep; }, get sitting() { return resting; },
+});
 
 function resize() {
   world.width = innerWidth * devicePixelRatio; world.height = innerHeight * devicePixelRatio;
@@ -215,7 +222,7 @@ function dropDown() { me.on = null; me.y += 10; me.vy = 160; }
 const jump = () => { let up = false; return () => { if (!up && me.on) { buffer = 0.1; up = true; return false; } return !!me.on && !buffer; }; };
 function begin(generator) { cancel(); script = generator; }
 function cancel() {
-  script = task = null; me.auto = me.tumble = false; me.wave = me.gaze = null; me.shock = 0; release();
+  script = task = null; me.auto = me.tumble = false; me.wave = me.gaze = null; me.shock = 0; release(); toys?.cancel();
   orbit.goal = playing ? 1 : 0; orbit.solid = playing;
   if (!playing && me.on?.body !== undefined) me.on = null;
 }
@@ -272,6 +279,7 @@ function* travel(p) {
     const under = grounds.filter(g => g.y > scrollY + innerHeight + me.h && g.y < me.y && g.body === undefined).sort((a, b) => a.y - b.y)[0];
     if (under) { me.x = clamp(me.x, under.x, under.x + under.w); me.y = under.y; stand(under, 0); }
   }
+  toys?.leave(p);
   yield goTo(p.g, p.f);
   if (p.trick && !p.done) { yield wait(0.35); p.done = true; yield* tricks[p.trick](p); }
 }
@@ -292,6 +300,7 @@ const tricks = {
     for (const g of grounds.filter(o => o.bar)) yield goTo(g, 0.5, 6);
     yield jump(); yield goTo(p.g, p.f);
   },
+  ...toys?.tricks,
   * hello(p) {
     me.wave = -0.9; yield jump(); yield goTo(p.g, p.f); yield wait(0.9); me.wave = null;
   },
@@ -356,6 +365,7 @@ function physics(dt) {
   const control = playing && !finale;
   const press = (name, ...codes) => pilot[name] || control && codes.some(code => keys.has(code));
   const left = press('left', 'ArrowLeft', 'KeyA'), down = press('down', 'ArrowDown', 'KeyS'), right = press('right', 'ArrowRight', 'KeyD');
+  if (toys?.flying) { buffer = 0; toys.fly(dt, { left, right, down, up: press('up', 'ArrowUp', 'KeyW'), shoot: keys.has('Space') }); me.onX = me.on?.x ?? 0; return; }
   const want = ((right ? 1 : 0) - (left ? 1 : 0)) * RUN;
   if (want) me.thrown = false;
   me.vx += (want - me.vx) * (1 - Math.exp(-dt * (me.on ? me.thrown ? 7 : 16 : me.thrown ? 0.3 : 7)));
@@ -397,6 +407,7 @@ function stand(g, speed) {
     if (o !== g && o.word && !o.button && Math.abs(o.baseline - g.baseline) < 3 && far < g.size * 2.6) o.ripple = { at: time + far / 1900, speed: Math.min(speed * 0.4, 520) * Math.exp(-far / g.size) * (g.size > 60 ? 1 : 0.5) };
   }
   g.hidden = false; if (speed) g.weight = 0;
+  toys?.landed(g, speed);
   if (g.button && speed) { g.element.classList.remove('hit'); void g.element.offsetWidth; g.element.classList.add('hit'); }
 }
 function hang(dt) {
@@ -408,7 +419,7 @@ function hang(dt) {
 
 function step(dt) {
   time += dt;
-  moveGrounds(dt);
+  toys?.step(dt); moveGrounds(dt);
   if (me.on) { me.x += me.on.x - me.onX; me.onX = me.on.x; }
   if (held) hang(dt);
   else { advance(dt); if (!me.auto) physics(dt); }
@@ -429,7 +440,7 @@ function step(dt) {
     }
   }
   if (grains.length) grains = grains.filter(p => p.g.sand > 0);
-  for (const p of bits) { p.life -= dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  for (const p of bits) { p.life -= dt; p.vy += (p.g ?? 900) * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
   if (bits.length) bits = bits.filter(p => p.life > 0);
 }
 function burst(x, y) { for (let i = 0; i < 14; i++) bits.push({ x, y, vx: Math.cos(i * 0.45) * 190, vy: Math.sin(i * 0.45) * 190 - 80, life: 0.6, color: '#ffd23f', r: 4 }); }
@@ -487,14 +498,14 @@ function count() {
 
 // ---- Drawing
 let inked = false;
-function draw() {
+function draw(dt) {
   him.style.transform = `translate(${me.x - me.w / 2 - 8}px, ${me.y - me.h - 6}px)`;
-  const resting = act === 'rest' && !playing && me.on && !script && !held && Math.abs(me.vx) < 12, asleep = resting && idle > 25 && !LOST;
-  const moving = Math.abs(me.vx) > 30 && !!me.on, rough = Math.abs(me.cling);
-  const pose = {
-    face: me.face, look: me.look.map(v => Math.round(v * 24) / 24), open: me.blink < 0 ? 0.12 : 1, wide: held || rough > 0.35 ? 1 : me.shock ?? 0,
+  resting = act === 'rest' && !playing && me.on && !script && !held && Math.abs(me.vx) < 12 || !!me.nap && !!me.on; asleep = resting && idle > 25 && !LOST || !!me.nap;
+  const moving = me.show?.moving ?? (Math.abs(me.vx) > 30 && !!me.on), rough = Math.abs(me.cling);
+  pose = {
+    face: me.face, look: me.look.map(v => Math.round(v * 24) / 24), open: me.blink < 0 ? 0.12 : 1, wide: held || rough > 0.35 || me.hurt > 0 ? 1 : me.shock ?? 0,
     squash: Math.round((me.squash - rough * 0.35 - (me.on || held ? 0 : Math.min(0.22, Math.abs(me.vy) / 6000)) + (asleep ? 0.12 : 0)) * 200) / 200, angle: Math.round((me.angle + me.cling * 0.35) * 100) / 100,
-    walk: moving ? me.walk : 0, moving, sit: resting && rough < 0.25, air: !me.on, kick: held || me.tumble || finale && !me.on || me.thrown && !me.on ? me.kick : null, pivot: me.tumble ? 0.5 : 0.8, sleep: asleep,
+    walk: moving ? me.walk : 0, moving, sit: resting && rough < 0.25, air: me.show?.air ?? !me.on, kick: held || me.tumble || finale && !me.on || me.thrown && !me.on ? me.kick : null, pivot: me.tumble ? 0.5 : 0.8, sleep: asleep,
     point: me.wave ?? me.point ?? null, reach: Math.round(me.reach * 20) / 20,
   };
   const now = JSON.stringify(pose);
@@ -504,16 +515,17 @@ function draw() {
     drawHero(c, me.w, me.h, pose);
   }
 
+  toys?.place(dt);
   const marks = playing && grounds.some(g => g.mark);
-  if (!(playing || grains.length || bits.length || inked)) return;
-  inked = playing || grains.length > 0 || bits.length > 0;
+  if (!(playing || grains.length || bits.length || toys?.busy || inked)) return;
+  inked = playing || grains.length > 0 || bits.length > 0 || !!toys?.busy;
   const c = view, k = devicePixelRatio;
   c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight); c.translate(0, -scrollY);
   if (marks) { c.fillStyle = 'rgb(255 210 63 / 0.28)'; for (const g of grounds) if (g.mark) c.fillRect(g.x, g.y, g.w, g.h); }
   const ink = playing ? '#fff3da' : '#1d1b18';
   for (const p of grains) { c.fillStyle = p.wait < 0 && !(p.home > 0.75) ? '#e0a52f' : ink; c.fillRect(p.x, p.y, p.r, p.r); }
-  for (const p of bits) { c.globalAlpha = Math.min(1, p.life * 2.5); c.fillStyle = p.color; c.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r); }
-  c.globalAlpha = 1; c.fillStyle = '#ffd23f';
+  for (const p of bits) { c.globalAlpha = Math.min(1, p.life * 2.5); c.fillStyle = p.color; if (p.text) { c.font = `500 ${p.r}px Newsreader`; c.fillText(p.text, p.x, p.y); } else c.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r); }
+  c.globalAlpha = 1; toys?.draw(c); c.fillStyle = '#ffd23f';
   if (playing) for (const s of stops) {
     if (s.g.sand > 0) continue;
     const p = s.state === 'free' ? { x: s.g.x + s.x, y: s.g.y + s.g.push + s.y - 2 - Math.sin(time * 3 + s.x) * 2 } : s.state === 'flock' || s.state === 'landing' ? s.at : null;
@@ -554,7 +566,7 @@ function tick(now) {
     scrollTo(0, scrollY + (goal - scrollY) * (1 - Math.exp(-frame * (finale ? 7 : 5))));
   }
   if (orbit.rate) drawSpace();
-  draw();
+  draw(frame);
 }
 
 // ---- Reading and playing
@@ -570,7 +582,7 @@ async function toggle(on) {
   if (on === playing || act === 'enter') return;
   if (held) letGo();
   const swap = () => {
-    playing = on; finale = false; drag = null; root.classList.toggle('play', on); keys.clear(); cancel();
+    playing = on; finale = false; drag = null; root.classList.toggle('play', on); keys.clear(); cancel(); toys?.reset();
     for (const s of stops) { s.state = 'free'; s.element.classList.remove('gone'); } count();
     for (const g of grounds) { if (g.word) { g.sand = 0; g.dx = g.dy = g.push = g.speed = 0; g.element.style.visibility = ''; g.element.style.zIndex = ''; place(g); } if (g.bar) { g.push = g.speed = 0; } }
     grains = [];
@@ -590,13 +602,16 @@ addEventListener('keydown', (e) => {
   idle = 0;
   if (e.code === 'Escape') { toggle(false); return; }
   if (!playing) {
+    // PROTOTYPE: the keys 1 to 4 replay the trick of a project, to compare them.
+    const p = toys && act === 'rest' && !held && /^Digit[1-4]$/.test(e.code) && perches[+e.code.at(-1)];
+    if (p) { p.done = false; me.free = false; scrollTo({ top: p.g.y - innerHeight * 0.42, behavior: 'smooth' }); if (me.goal === p) begin(travel(p)); return; }
     if (!START.includes(e.code) || act === 'enter') return;
     e.preventDefault(); keys.add(e.code); if (starting) return;
     starting = true; const down = keys; toggle(true).then(() => { starting = false; if (pressed.has(e.code)) down.add(e.code); }); pressed.add(e.code); return;
   }
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (!e.repeat && ['Space', 'ArrowUp', 'KeyW'].includes(e.code)) buffer = 0.12;
-  if ((e.code === 'ArrowDown' || e.code === 'KeyS') && me.on && !e.repeat && !finale) dropDown();
+  if ((e.code === 'ArrowDown' || e.code === 'KeyS') && me.on && !e.repeat && !finale && !toys?.flying) dropDown();
   keys.add(e.code); pressed.add(e.code);
 });
 const pressed = new Set();
@@ -660,6 +675,6 @@ document.addEventListener('selectionchange', () => { if (!playing && getSelectio
 
 count();
 /** For the test scripts. */
-window.game = { me, get stops() { return stops; }, get act() { return act; }, get playing() { return playing; }, get finale() { return finale; }, get script() { return !!script; }, get grounds() { return grounds; }, get perches() { return perches; }, pilot, route, pageEnd: () => pageEnd };
+window.game = { me, get stops() { return stops; }, get act() { return act; }, get playing() { return playing; }, get finale() { return finale; }, get script() { return !!script; }, get grounds() { return grounds; }, get perches() { return perches; }, pilot, route, toys, pageEnd: () => pageEnd };
 if (act === 'enter') begin(entrance());
 requestAnimationFrame(tick);
