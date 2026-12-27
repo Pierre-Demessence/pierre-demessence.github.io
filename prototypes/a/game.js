@@ -164,7 +164,7 @@ const fall = () => () => !!me.on;
 const RUN = 500, JUMP = 1120, G = 2300, FALL = 1500, REACH = JUMP ** 2 / 2 / G * 0.93;
 // A jump rises for as long as the key is held, up to the height that JUMP would give. By himself he always holds.
 // A short press is a hop: it brings him back to the line he left, since the next one is too close to jump under.
-const LIFT = 760, HOLD = (JUMP ** 2 - LIFT ** 2) / 2 / G / LIFT, HOP = 0.12, JUMPS = ['Space', 'ArrowUp', 'KeyW'];
+const LIFT = 760, HOLD = (JUMP ** 2 - LIFT ** 2) / 2 / G / LIFT, HOP = 0.12, EASY = 280, JUMPS = ['Space', 'ArrowUp', 'KeyW'];
 const release = () => { pilot.left = pilot.right = pilot.down = false; };
 /** Runs towards `x`, and lets go early enough to slide to a stop there. */
 function steer(x) {
@@ -392,12 +392,14 @@ function physics(dt) {
     } else if (g.zone === 'sand' && playing && !drag) { g.weight = (g.weight ?? 0) + dt; if (g.weight > 0.28) { crumble(g, 3.2); g.weight = 0; me.on = null; } }
   }
   if (!me.on) {
-    const { leap } = me; let pull = dt;
+    // Once the key is up, he brakes to an easy speed, then floats over the top. The shorter the jump, the lighter he is.
+    const { leap } = me; let pull = dt * (leap ? 0.78 + 0.22 * Math.min(1, (leap.t ?? 0) / HOLD) : 1);
     if (leap?.rising) {
       leap.t += dt;
-      if (!holding && leap.t > 0.05) { leap.rising = false; leap.hop = leap.t < HOP; me.vy *= 0.3; }
+      if (!holding && leap.t > 0.04) { leap.rising = false; leap.brake = true; leap.hop = leap.t < HOP; }
       else { pull = clamp(leap.t - HOLD, 0, dt); if (me.vy >= 0) leap.rising = false; }
     }
+    if (leap?.brake) { me.vy += Math.min(G * 3.7 * dt, Math.max(0, -EASY - me.vy)); if (me.vy >= -EASY) leap.brake = false; }
     me.vy = Math.min(me.vy + G * pull, FALL); me.y += me.vy * dt;
     if (me.vy > 0 && !down) {
       let best = null;
@@ -409,6 +411,7 @@ function physics(dt) {
   }
 }
 function stand(g, speed) {
+  if (me.leap?.hop) speed *= 0.45;
   me.on = g; me.onX = g.x; me.vy = 0; me.leap = null; if (speed) me.squash = Math.min(0.5, speed / 2200);
   if (!g.hidden && !g.plain) g.speed += Math.min(speed * 0.42, 560);
   // The shock runs along the line.
