@@ -1,0 +1,184 @@
+---
+const views = [
+  { value: 'final', label: 'Final picture', text: 'Everything below, combined.' },
+  { value: 'solids', label: 'Solids', text: 'Each letter is a distance field that the liquid and the light collide with.' },
+  { value: 'velocity', label: 'Velocity', text: 'The grid that moves the liquid. Colour is direction.' },
+  { value: 'matter', label: 'Light sources', text: 'What glows and what blocks light.' },
+  { value: 'cascades', label: 'Radiance cascades', text: 'The light arriving from 16 directions, before it is merged.' },
+];
+---
+
+<div class="world" aria-hidden="true"><canvas data-world></canvas></div>
+
+<aside class="dock" data-dock hidden aria-label="Simulation">
+  <div class="panel" id="world-panel" data-panel hidden>
+    <fieldset>
+      <legend>Fluid and light, computed live in WebGL without a library</legend>
+      {
+        views.map(({ value, label, text }) => (
+          <label>
+            <input type="radio" name="view" value={value} checked={value === 'final'} />
+            <span>
+              <strong>{label}</strong>
+              <small>{text}</small>
+            </span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <p class="figures" data-figures></p>
+  </div>
+  <div class="buttons">
+    <button type="button" data-tilt aria-pressed="false" hidden>Tilt to pour</button>
+    <button type="button" data-inspect aria-expanded="false" aria-controls="world-panel">Look inside</button>
+    <button type="button" data-pause>Pause</button>
+  </div>
+</aside>
+
+<script>
+  import '../site/world';
+</script>
+
+<style>
+  .world {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    z-index: 0;
+    pointer-events: none;
+    /* The canvas follows the window, so the browser must not measure the scroll position from it. */
+    overflow-anchor: none;
+  }
+
+  canvas {
+    display: block;
+    opacity: 0;
+    will-change: transform;
+  }
+
+  :global(.lit) canvas {
+    opacity: 1;
+  }
+
+  .dock {
+    position: fixed;
+    right: clamp(0.75rem, 2vw, 1.5rem);
+    bottom: clamp(0.75rem, 2vw, 1.5rem);
+    z-index: 5;
+    display: grid;
+    justify-items: end;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .dock[hidden],
+  .panel[hidden],
+  button[hidden] {
+    display: none;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  button,
+  .panel {
+    background: rgb(11 10 11 / 0.82);
+    backdrop-filter: blur(14px);
+    color: var(--bone);
+    border: 1px solid rgb(244 238 227 / 0.22);
+  }
+
+  button {
+    font: 500 0.9375rem/1 var(--font);
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+  }
+
+  button[aria-expanded='true'],
+  button[aria-pressed='true'] {
+    background: var(--bone);
+    color: var(--ink);
+  }
+
+  @media (hover: hover) {
+    button:hover {
+      background: var(--bone);
+      color: var(--ink);
+    }
+  }
+
+  .panel {
+    width: min(22rem, calc(100vw - 1.5rem));
+    max-height: calc(100svh - 6rem);
+    overflow-y: auto;
+    padding: 1.125rem 1.125rem 1rem;
+    border-radius: 1.25rem;
+  }
+
+  fieldset {
+    border: 0;
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  legend {
+    font-weight: 600;
+    line-height: 1.35;
+    margin-bottom: 0.625rem;
+  }
+
+  label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.75rem;
+    padding: 0.4375rem 0;
+    cursor: pointer;
+  }
+
+  input {
+    accent-color: #ff7a1f;
+    width: 1.0625rem;
+    height: 1.0625rem;
+    margin-top: 0.125rem;
+  }
+
+  strong {
+    display: block;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  small {
+    display: block;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--bone-dim);
+  }
+
+  @media (max-width: 52rem), (max-height: 30rem) {
+    .dock {
+      transition: opacity 0.25s, visibility 0.25s;
+    }
+
+    .dock[data-away]:not(:focus-within, :has(.panel:not([hidden]))) {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  .figures {
+    margin-top: 0.625rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--bone-dim);
+  }
+</style>

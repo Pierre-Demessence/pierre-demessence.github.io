@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "check": "astro check",
     "build": "astro build",
     "preview": "astro preview"
   },
@@ -12,17 +13,22 @@
     "type": "git",
     "url": "git+https://github.com/Pierre-Demessence/pierre-demessence.github.io.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "bugs": {
     "url": "https://github.com/Pierre-Demessence/pierre-demessence.github.io/issues"
   },
-  "homepage": "https://github.com/Pierre-Demessence/pierre-demessence.github.io#readme",
+  "homepage": "https://pierre.demessence.fr",
   "dependencies": {
-    "@astrojs/check": "^0.9.8",
-    "@astrojs/sitemap": "^3.7.1",
-    "astro": "^6.0.6",
-    "typescript": "^5.9.3"
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "astro": "^7.5.2"
+  },
+  "description": "Personal site of Pierre Demessence",
+  "license": "ISC",
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }

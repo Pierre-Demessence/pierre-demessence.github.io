@@ -1,53 +1,45 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
+import Head from '../components/Head.astro';
+import World from '../components/World.astro';
+import '../styles/world.css';
 ---
 
-<BaseLayout title="404 - Page Not Found" description="The page you are looking for does not exist.">
-  <Header slot="header" />
-
-  <section class="error-page">
-    <div class="error-page__inner container">
-      <p class="error-page__code">404</p>
-      <h1 class="error-page__title">Page not found</h1>
-      <p class="error-page__text">The page you're looking for doesn't exist or has been moved.</p>
-      <a href="/" class="btn btn--primary">Back to Home</a>
-    </div>
-  </section>
-
-  <Footer slot="footer" />
-</BaseLayout>
+<!doctype html>
+<html lang="en">
+  <head>
+    <Head title="Page not found, Pierre Demessence" description="This page does not exist." themeColor="#0b0a0b" />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body class="dark">
+    <main>
+      <section class="lost" data-scene="pour" data-tint="0.05,0.25,1">
+        <h1 data-solid>404</h1>
+        <div data-calm>
+          <p>This page does not exist.</p>
+          <p class="links"><a href="/">Go to the home page</a></p>
+        </div>
+      </section>
+    </main>
+    <World />
+  </body>
+</html>
 
 <style>
-  .error-page {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: var(--space-2xl) 0;
-    flex: 1;
+  .lost {
+    min-height: 100svh;
+    padding: 12svh var(--gutter);
+    display: grid;
+    align-content: start;
+    gap: 2rem;
   }
 
-  .error-page__code {
-    font-family: var(--font-heading);
-    font-size: clamp(5rem, 12vw, 10rem);
-    font-weight: 800;
-    line-height: 1;
-    color: var(--color-border);
-    margin-bottom: var(--space-sm);
+  h1 {
+    font-size: min(46vw, 60svh);
+    width: fit-content;
   }
 
-  .error-page__title {
-    margin-bottom: var(--space-xs);
+  .lost div {
+    width: fit-content;
+    font-size: 1.25rem;
   }
-
-  .error-page__text {
-    color: var(--color-text-muted);
-    font-size: 1.1rem;
-    margin-bottom: var(--space-lg);
-    max-width: 28rem;
-    margin-inline: auto;
-  }
-
 </style>
