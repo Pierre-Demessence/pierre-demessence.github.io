@@ -1,7 +1,7 @@
 body { font-size: 1.125rem; line-height: 1.45; }
 .menu, main { width: min(86vw, 54rem); margin: 0 auto; }
 main { padding-bottom: 6rem; }
-main a, .contact button { color: inherit; text-decoration: underline 1px; text-underline-offset: 0.2em; }
+main a, .contact button { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 header { position: relative; padding: 4rem 0 1.75rem; border-bottom: 1px solid var(--ink); }
 h1 { font-weight: 400; font-size: clamp(2.75rem, 7vw, 4.5rem); line-height: 1; letter-spacing: -0.03em; }
 header p { margin-top: 0.75rem; }

@@ -78,8 +78,8 @@ Status: the user has seen the pages of B1.2 and said to continue, with the menu 
   - Decided during the run: the tests use the layout of the real page, read from the browser at the four sizes into `src/game/fixtures/`.
   - Decided during the run: the first screen is a little less tall on a phone (46 to 44 rem at most) and on an upright tablet, since the jump back up to the button was too high there.
 - [x] **B1.4 Opening, tricks, playing and ending.** As in the prototype, on the full page. The lost page and the résumé.
-- [ ] **B1.5 Phone.** Finger dragging, touch controls, and jump distances that fit a narrow page.
-- [ ] **B1.6 For everyone.** Reduced motion, no script, keyboard, screen reader, Firefox and WebKit.
+- [x] **B1.5 Phone.** Finger dragging, touch controls, and jump distances that fit a narrow page.
+- [x] **B1.6 For everyone.** Reduced motion, no script, keyboard, screen reader, Firefox and WebKit.
 - [ ] **B1.7 Search and sharing, and clearing up.** Titles, descriptions, structured data, icon (his face), sharing picture. Delete `prototypes/`. Update `AGENTS.md`, `README.md`, `docs/assets.md`, `docs/decisions.md`, and write `docs/technical/game.md`.
 
 ## For the user

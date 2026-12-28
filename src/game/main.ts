@@ -283,7 +283,7 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
     look();
   }
   requestAnimationFrame(tick);
-  // For the browser checks.
-  if (import.meta.env.DEV || new URLSearchParams(location.search).has('check'))
+  // For the browser checks, on the dev server or on a build made with `--mode check`.
+  if (import.meta.env.MODE !== 'production')
     Object.assign(window, { game: s });
 }

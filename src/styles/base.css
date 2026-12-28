@@ -1,6 +1,8 @@
 :root { --paper: #f5f2eb; --ink: #1d1b18; --soft: #6a645b; --line: #ddd6c9; --stop: var(--ink); }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--paper); color: var(--ink); font-family: 'Newsreader Variable', Georgia, serif; }
+/* The ink is dark while reading and light in the game. */
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .menu { display: flex; justify-content: flex-end; gap: 1.75rem; padding: 1.5rem 0; font-size: 1.125rem; line-height: 1.5; }
 .menu a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
 .menu a:hover, .menu [aria-current] { border-color: currentColor; }
@@ -9,6 +11,6 @@ body { background: var(--paper); color: var(--ink); font-family: 'Newsreader Var
   .menu { gap: 1.25rem; }
   /* A line of text is too thin for a finger. */
   .menu a { padding: 0.6rem 0; margin-block: -0.6rem; border: 0; }
-  .menu [aria-current] { text-decoration: underline 1px; text-underline-offset: 0.3em; }
+  .menu [aria-current] { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
 }
 @media print { .menu { display: none; } }
