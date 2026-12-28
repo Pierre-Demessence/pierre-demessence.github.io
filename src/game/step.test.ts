@@ -5,7 +5,8 @@ import type { Ground, State, Stop } from './state';
 import { REACH, stand } from './physics';
 import { begin, goTo, jump } from './pilot';
 import { createGround, createState } from './state';
-import { step } from './step';
+import { readControls, step } from './step';
+import { carried, moveStops } from './stops';
 
 const STEP = 1 / 120;
 
@@ -79,6 +80,71 @@ describe('the jump', () => {
   });
 });
 
+describe('the ground', () => {
+  it('does not hold him while a word is in pieces', () => {
+    const g = word();
+    const s = world(g);
+    Object.assign(s.me, { x: 130, y: 900, on: null });
+    run(s, 0.6);
+    expect(s.me.on).toBe(g);
+    g.sand = 3;
+    run(s, 0.6);
+    expect(s.me.on).toBe(s.grounds[0]);
+    Object.assign(s.me, { y: 900, on: null });
+    run(s, 0.6);
+    expect(s.me.on).toBe(s.grounds[0]);
+  });
+
+  it('gives way under him and takes him with it when it moves', () => {
+    const g = word();
+    const s = world(g);
+    Object.assign(s.me, { x: 130, y: 980 });
+    stand(s, g, 0);
+    run(s, 0.6);
+    expect(g.push).toBeGreaterThan(0);
+    g.x += 25;
+    run(s, 0.1);
+    expect(s.me.x).toBeCloseTo(155, 0);
+  });
+
+  it('ends at the sides and at the bottom of the page', () => {
+    const s = world();
+    s.keys.add('ArrowRight');
+    run(s, 3);
+    expect(s.me.x).toBeLessThan(520);
+    s.keys.clear();
+    Object.assign(s.me, { x: 0, y: 1200, on: null });
+    run(s, 1);
+    expect(s.me.on).toBe(s.grounds[0]);
+  });
+});
+
+describe('loose pieces', () => {
+  it('are gone when they have fallen or are back in their word', () => {
+    const g = word();
+    const s = world(g);
+    g.sand = 1;
+    s.bits = [{ color: '', life: 0.5, r: 1, vx: 0, vy: 0, x: 0, y: 0 }];
+    s.grains = [{ from: null, g, home: 0, hx: 0, hy: 0, r: 1, vx: 0, vy: 0, wait: 0, x: 0, y: 0 }];
+    run(s, 0.3);
+    expect([s.bits.length, s.grains.length]).toEqual([1, 1]);
+    run(s, 1);
+    expect([s.bits.length, s.grains.length]).toEqual([0, 0]);
+  });
+});
+
+describe('the player', () => {
+  it('has no control while he reads, nor during the ending', () => {
+    const s = world();
+    s.keys.add('ArrowRight');
+    expect(readControls(s).right).toBe(true);
+    s.finale = true;
+    expect(readControls(s).right).toBe(false);
+    Object.assign(s, { finale: false, playing: false });
+    expect(readControls(s).right).toBe(false);
+  });
+});
+
 describe('the full stops', () => {
   it('are taken when he touches them, and all of them end the game', () => {
     const g = word();
@@ -94,6 +160,26 @@ describe('the full stops', () => {
     expect(s.stops.map(({ state }) => state)).toEqual(['got', 'got']);
     expect(won).toBe(1);
     expect(counted).toBeGreaterThan(0);
+  });
+
+  it('stay in a word that is in pieces', () => {
+    const g = word();
+    const s = world(g);
+    g.sand = 3;
+    s.stops = [stopOf(g, 0)];
+    s.keys.add('ArrowRight');
+    run(s, 0.6);
+    expect(s.stops[0].state).toBe('free');
+  });
+
+  it('go back to their sentence in the ending', () => {
+    const g = word();
+    const s = world(g);
+    s.stops = [{ ...stopOf(g, 0), state: 'landing' }, { ...stopOf(g, 40), state: 'flock' }];
+    expect(carried(s.stops)).toEqual([false, true]);
+    expect(moveStops(s, 0.2)).toEqual([]);
+    expect(moveStops(s, 0.2)).toEqual([s.stops[0]]);
+    expect(s.stops.map(({ state }) => state)).toEqual(['home', 'flock']);
   });
 
   it('are not taken while he moves by himself', () => {

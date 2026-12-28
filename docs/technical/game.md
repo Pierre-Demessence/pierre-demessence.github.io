@@ -29,7 +29,7 @@ All of it works on one plain object, the `State` of `state.ts`. `physics.ts`, `r
 
 **The jump** rises for as long as the key is held, up to a limit. A press shorter than 0.12 s is a hop: it goes through the line above and brings him back to the line he left.
 
-**The route** is a shortest path over the grounds. From each one he can walk to a neighbour, jump up to `REACH` (253 px), or drop. `REACH` is 7% less than a full jump, as a margin.
+**The route** is a shortest path over the grounds. From each one he can walk to a neighbour, jump up to `REACH` (253 px), or drop. `REACH` is 7% less than a full jump, as a margin. The planner counts on 90% of the distance he covers to the side in a drop.
 
 **The layout must respect `REACH`.** A gap with no ground taller than that cuts the page in two. The first screen has a maximum height in `page.css` for this reason. `route.test.ts` checks every line of the home page at four window sizes, on layouts read from the browser into `fixtures/`.
 
@@ -51,6 +51,8 @@ After a change of layout or of content, read them again. Run `npm run dev`, set 
 ```
 
 `game` is the `State`. It is there on the dev server and in a build made with `npx astro build --mode check`, never on the published site.
+
+**On a phone** there are four buttons: left, right, down and jump. They press the keys of the keyboard. Down lets go of the line he stands on, which is the only way past the lines that cross the whole page.
 
 ## Scripts and tricks
 
@@ -79,6 +81,6 @@ Add it to `src/data/projects.ts`. A project with no picture and no trick shows a
 
 ## When the game is not there
 
-- **No JavaScript, or an error:** the page is complete and "Play this page" is hidden. `main.ts` catches an error at the start or in a frame, removes the character and shows all the words. The page waits for the script for 3 seconds at most.
+- **No JavaScript, or an error:** the page is complete and "Play this page" is hidden. `main.ts` catches an error at the start or in a frame, removes the character and shows all the words. The page waits for the script for 3 seconds at most. When the game starts later than that, the opening is skipped, since the page is already being read.
 - **Reduced motion:** he sits on the button and nothing moves until "Play this page" is pressed. The keys do not start the game.
 - **No view transitions in the browser:** the night theme appears at once, without the circle.

@@ -5,6 +5,8 @@ import { clamp, ease, isSoft, top } from './state';
 export const RUN = 500;
 export const G = 2300;
 const FALL = 1500;
+/** How fast he takes up speed in the air. */
+const STEER = 7;
 /** Speed that would give the height of a full jump in one push. */
 export const JUMP = 1120;
 /** The highest line he can be sure to reach. */
@@ -79,11 +81,17 @@ export function stand(s: State, g: Ground, speed: number): void {
   s.hooks.landed(g, speed);
 }
 
+/** How he lets go of a line: a little under it, already falling. */
+const LET_GO = { y: 10, vy: 160 };
 export function dropDown({ me }: State): void {
   me.on = null;
-  me.y += 10;
-  me.vy = 160;
+  me.y += LET_GO.y;
+  me.vy = LET_GO.vy;
 }
+/** Seconds he falls to a line this far below. */
+export const fallTime = (height: number): number => (Math.sqrt(LET_GO.vy ** 2 + 2 * G * Math.max(0, height - LET_GO.y)) - LET_GO.vy) / G;
+/** How far to the side he gets in the air from a standstill. */
+export const drift = (seconds: number): number => RUN * (seconds - (1 - Math.exp(-seconds * STEER)) / STEER);
 
 export function move(s: State, dt: number, { left, right, down, holding }: Controls): void {
   const { me, edge, view } = s;
@@ -92,7 +100,7 @@ export function move(s: State, dt: number, { left, right, down, holding }: Contr
     me.thrown = false;
     me.face = Math.sign(want);
   }
-  me.vx += (want - me.vx) * ease(dt, me.on ? me.thrown ? 7 : 16 : me.thrown ? 0.3 : 7);
+  me.vx += (want - me.vx) * ease(dt, me.on ? me.thrown ? 7 : 16 : me.thrown ? 0.3 : STEER);
   me.x += me.vx * dt;
 
   // On the lost page he can run out of the window.

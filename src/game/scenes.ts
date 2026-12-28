@@ -167,7 +167,7 @@ export function* goHome(s: State, finish: () => void): Script {
   // Without a button to sit on, on the lost page, he ends on the title.
   const seat = s.perches[0] ?? { g: s.letters[0], f: 0.5 };
   yield glide(s, () => ({ x: seat.g.x + seat.g.w * seat.f, y: seat.g.y - 50 }));
-  me.auto = s.finale = false;
+  me.auto = false;
   me.vy = me.angle = 0;
   confetti(s, 90);
   yield fall(s);

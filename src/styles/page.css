@@ -10,7 +10,7 @@ main { width: min(86vw, 78rem); margin: 0 auto; padding-bottom: min(28vh, 12rem)
 
 /* Heights stop growing on a tall window, so that one jump always reaches the next line up. */
 /* Never so tall that he cannot jump back up to the button from the line under it. */
-.hero { height: min(100vh, 60rem, 72vw); min-height: 40rem; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 3.25rem 2rem;
+.hero { height: min(100vh, 56rem, 72vw); min-height: 40rem; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 3.25rem 2rem;
   /* In a wide window the name outgrows the column, and the button follows its end. */
   margin-right: calc(-1 * clamp(0rem, 50vw - 43rem, 14rem)); }
 h1 { grid-column: 1 / -1; font-weight: 400; font-size: clamp(4.5rem, 13.2vw, 15rem); line-height: 1; letter-spacing: -0.035em; }
@@ -83,12 +83,13 @@ html:not(.js) :is(.phone, .stars) { display: none; }
 .leave { right: 3.5vw; top: 1.5rem; translate: 50% 0; font: inherit; font-size: 1.125rem; line-height: 1; color: #1b1740; background: #ff6a3d; border: 0; border-radius: 0.6rem; padding: 0.6em 0.7em; cursor: pointer; }
 .play .leave { background: #ffd23f; }
 
-.touch { position: fixed; inset: auto 0 0; z-index: 4; display: none; gap: 0.75rem; padding: 0 1.25rem max(1.5rem, env(safe-area-inset-bottom)); pointer-events: none; }
-.touch button { pointer-events: auto; touch-action: none; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; border-radius: 1.25rem; color: #fff3da; background: #3a3474; box-shadow: 0 0.3rem 0 #0f0c28; }
+.touch { position: fixed; inset: auto 0 0; z-index: 4; display: none; gap: 0.5rem; padding: 0 0.875rem max(1.5rem, env(safe-area-inset-bottom)); pointer-events: none; }
+.touch button { pointer-events: auto; touch-action: none; width: min(4.5rem, 19vw); height: 4.5rem; padding: 0; border: 0; border-radius: 1.25rem; color: #fff3da; background: #3a3474; box-shadow: 0 0.3rem 0 #0f0c28; }
 .touch button { -webkit-touch-callout: none; }
 .touch .down { translate: 0 0.2rem; box-shadow: 0 0.1rem 0 #0f0c28; }
 .touch svg { display: block; width: 2.25rem; margin: auto; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.touch [data-key='jump'] { margin-left: auto; width: 5.5rem; color: #1b1740; background: #ff6a3d; box-shadow: 0 0.3rem 0 #b63d18; }
+.touch [data-key='down'] { margin-left: auto; }
+.touch [data-key='jump'] { width: min(5.5rem, 22vw); color: #1b1740; background: #ff6a3d; box-shadow: 0 0.3rem 0 #b63d18; }
 @media (pointer: coarse) {
   .play .touch { display: flex; }
   .invite { padding-inline: 1.1em; }
@@ -109,6 +110,16 @@ html:not(.js) :is(.phone, .stars) { display: none; }
   .about dl { grid-template-columns: 1fr; gap: 1.1em; }
   .end { padding-top: 4.5rem; }
   .leave { right: 1rem; top: 1rem; translate: none; }
+}
+/* On the lost page the corner button is there from the start, and the menu needs its corner. */
+@media (max-width: 56rem) {
+  :root:not(.play) [data-page='lost'] .leave { top: auto; bottom: 1.5rem; }
+}
+/* A phone on its side: the button stays in view. */
+@media (max-height: 30rem) and (min-width: 36rem) {
+  .hero { height: 100svh; min-height: 17rem; grid-template-columns: 1fr auto; gap: 1rem 2rem; }
+  h1 { font-size: min(13.2vw, 25vh); }
+  .invite { margin-top: 0; }
 }
 
 ::view-transition-old(root) { animation: none; }

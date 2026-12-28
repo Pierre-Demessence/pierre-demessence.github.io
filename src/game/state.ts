@@ -172,7 +172,7 @@ export interface Hooks {
 export interface State {
   act: 'enter' | 'rest';
   bits: Bit[];
-  drag: null | { g: Ground; moved: boolean; sx: number; sy: number; x: number; y: number };
+  drag: null | { g: Ground; id: number; moved: boolean; sx: number; sy: number; x: number; y: number };
   edge: { left: number; right: number };
   /** The ending plays, and the player has no control. */
   finale: boolean;

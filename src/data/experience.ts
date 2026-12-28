@@ -115,19 +115,6 @@ export const skills = [
   { group: 'Games and graphics', items: ['C#', 'Unity', 'Rust', 'WebGPU', 'Three.js'] },
 ];
 
-export function months({ from, to }: Job): number {
-  const [y1, m1] = from.split('-').map(Number) as [number, number];
-  const [y2, m2] = to.split('-').map(Number) as [number, number];
-  return (y2 - y1) * 12 + m2 - m1;
-}
-
-/** Whole years, or months for a job shorter than a year. */
-export function duration(job: Job): string {
-  const total = months(job);
-  const [count, unit] = total < 12 ? [total, 'month'] : [Math.round(total / 12), 'year'];
-  return `${count} ${unit}${count === 1 ? '' : 's'}`;
-}
-
 export function period({ from, to }: Job): string {
   const format = (month: string): string =>
     new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });

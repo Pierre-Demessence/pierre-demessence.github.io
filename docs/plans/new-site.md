@@ -4,9 +4,7 @@
 
 Replace the current site with prototype A as a finished site: the four projects already published, the new résumé and About, a phone version, and the same character, movement and tricks the user already approved.
 
-Started at: 6759247
-
-Status: the user has seen the pages of B1.2 and said to continue, with the menu at the top of the page and the phone layout as built. B1.3 to B1.7 are built in one run.
+Status: the user has seen the pages of B1.2 and said to continue, with the menu at the top of the page and the phone layout as built. B1.3 to B1.7 are built and reviewed. The user tries the site.
 
 ## Request
 
@@ -79,6 +77,8 @@ Status: the user has seen the pages of B1.2 and said to continue, with the menu 
   - Decided during the run: the first screen is a little less tall on a phone (46 to 44 rem at most) and on an upright tablet, since the jump back up to the button was too high there.
 - [x] **B1.4 Opening, tricks, playing and ending.** As in the prototype, on the full page. The lost page and the résumé.
 - [x] **B1.5 Phone.** Finger dragging, touch controls, and jump distances that fit a narrow page.
+  - Decided during the run: a fourth touch button, down. Without it he cannot get past the line under the first screen, so most full stops are out of reach.
+  - Decided during the run: on a narrow lost page, the "Play" button is at the bottom, since it covered "Résumé" in the menu.
 - [x] **B1.6 For everyone.** Reduced motion, no script, keyboard, screen reader, Firefox and WebKit.
 - [x] **B1.7 Search and sharing, and clearing up.** Titles, descriptions, structured data, icon (his face), sharing picture. Delete `prototypes/`. Update `AGENTS.md`, `README.md`, `docs/assets.md`, `docs/decisions.md`, and write `docs/technical/game.md`.
   - Decided during the run: the résumé has its own sharing picture. The lost page is kept out of search engines.

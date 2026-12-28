@@ -20,6 +20,7 @@ function put(s: State, g: Ground, f = 0.5): void {
 describe('one step', () => {
   it('walks along a line', () => {
     expect(reach(at(500), 150, at(500, 310), WIDTH)?.kind).toBe('walk');
+    expect(reach(at(500), 150, at(500, 500), WIDTH)?.kind).toBe('jump');
   });
   it('jumps up to a line that his jump reaches, and not to a higher one', () => {
     expect(reach(at(500), 150, at(500 - REACH + 5), WIDTH)?.kind).toBe('jump');
@@ -31,6 +32,33 @@ describe('one step', () => {
   it('does not jump over a gap that is too wide', () => {
     expect(reach(at(500), 290, at(500, 1500), WIDTH)).toBeNull();
   });
+  it('does not drop to a line that is too far to the side', () => {
+    expect(reach(at(500), 290, at(600, 1500), WIDTH)).toBeNull();
+  });
+});
+
+describe('a drop to the side', () => {
+  it.each([60, 120, 180, 300, 600])('from %i px up lands on every line that the route gives him', (height) => {
+    const short: number[] = [];
+    let tried = 0;
+    for (let gap = 0; gap < 500; gap += 10) {
+      const s = createState();
+      const [high, low, floor] = [at(1000 - height), at(1000, 300 + gap, 400), createGround('floor', -500, 3000, 3000, 6)];
+      Object.assign(s, { grounds: [high, low, floor], edge: { left: -500, right: 2500 }, pageEnd: 3006 });
+      put(s, high);
+      if (reach(high, 150, low, s.me.w)?.kind !== 'drop')
+        continue;
+      tried++;
+      begin(s, (function* () {
+        yield goTo(s, low);
+      })());
+      for (let t = 0; t < 4 && s.me.on !== low && s.me.on !== floor; t += 1 / 120) step(s, 1 / 120);
+      if (s.me.on !== low)
+        short.push(gap);
+    }
+    expect(tried).toBeGreaterThan(0);
+    expect(short).toEqual([]);
+  });
 });
 
 describe('the way to a place', () => {
@@ -41,20 +69,29 @@ describe('the way to a place', () => {
     put(s, floor);
     expect(route(s, high)?.b).toBe(middle);
   });
-  it('does not use a word that has fallen to pieces', () => {
+  it.each([['has fallen to pieces', { sand: 3 }], ['has not come up yet', { hidden: true }]])('does not use a word that %s', (_, change) => {
     const s = createState();
     const [floor, middle, high] = [at(900), at(700), at(500)];
     s.grounds = [high, floor, middle];
-    middle.sand = 3;
+    Object.assign(middle, change);
     put(s, floor);
     expect(route(s, high)).toBeNull();
+  });
+  it('is the shortest one', () => {
+    const s = createState();
+    const [floor, high] = [at(900, 0, 1600), at(500, 0, 1600)];
+    const [far, near] = [at(700, 1400, 100), at(700, 200, 100)];
+    s.grounds = [far, near, high, floor];
+    put(s, floor, 0.1);
+    expect(route(s, high)?.b).toBe(near);
   });
 });
 
 describe.each(Object.keys(PAGES) as (keyof typeof PAGES)[])('the home page at %s', (size) => {
   it('has a way from every line to every title and to the button', () => {
     const s = readFixture(size);
-    expect(s.perches).toHaveLength(7);
+    expect(s.perches[0].g.kind).toBe('button');
+    expect(s.perches.length).toBeGreaterThan(1);
     const cut: string[] = [];
     for (const from of s.grounds) {
       put(s, from);

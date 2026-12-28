@@ -2,6 +2,7 @@ import type { Ground, Perch, Script, State } from './state';
 
 import { stand } from './physics';
 import { begin, goTo, wait } from './pilot';
+import { route } from './route';
 import { clamp } from './state';
 
 export type Tricks = Partial<Record<string, (perch: Perch) => Script>>;
@@ -12,8 +13,11 @@ export const seen = ({ me, view }: State, g: Ground): boolean => g.y - me.h > vi
 function* travel(s: State, perch: Perch, tricks: Tricks): Script {
   const { me, view, edge } = s;
   const { g, f, trick } = perch;
-  if (me.y < view.top - view.height * 0.5) {
+  const dropIn = (): void => {
     Object.assign(me, { on: null, vy: 0, x: clamp(g.x + g.w * f + view.width * 0.12, edge.left + me.w, edge.right - me.w), y: view.top - 4 });
+  };
+  if (me.y < view.top - view.height * 0.5) {
+    dropIn();
   }
   else if (me.y - me.h > view.top + view.height * 1.4) {
     const under = s.grounds.filter(o => o.y > view.top + view.height + me.h && o.y < me.y && o.kind !== 'ship').sort((a, b) => a.y - b.y).at(0);
@@ -23,6 +27,8 @@ function* travel(s: State, perch: Perch, tricks: Tricks): Script {
       stand(s, under, 0);
     }
   }
+  if (me.on && me.on !== g && !route(s, g))
+    dropIn();
   s.hooks.leave(perch);
   yield goTo(s, g, f);
   const show = tricks[trick ?? ''];

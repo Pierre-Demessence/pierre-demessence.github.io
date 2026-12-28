@@ -12,18 +12,17 @@ import { fit, puff, scaleOf, wordsOf } from './toy';
 interface Coin { column: number; goal: number; vy: number; x: number; y: number }
 interface Line { baseline: number; left: number; right: number; words: Ground[] }
 interface Hop { t: number; time: number; x: number; x0: number; y: number; y0: number }
-export interface Minion { face: number; gone: boolean; hop: Hop | null; row: number; started: boolean; wait: number; walk: number; x: number; y: number }
+interface Minion { face: number; gone: boolean; hop: Hop | null; row: number; started: boolean; wait: number; walk: number; x: number; y: number }
 
 const COLUMNS = 6;
 const MOST = 42;
 const PILE = { w: COLUMNS * (COIN.w + 1) + 10, h: 260 };
 
 export interface Gold extends Toy {
-  /** Draws the pile and the wave again, for the phone. */
   readonly count: number;
+  /** Draws the pile and the wave again, for the phone. */
   copy: (c: CanvasRenderingContext2D) => void;
   /** Blows up the minion at this place, if there is one. */
-  readonly minions: Minion[];
   hit: (x: number, y: number) => boolean;
 }
 
@@ -186,9 +185,6 @@ export function createGold(s: State, article: HTMLElement): Gold {
   return {
     get count() {
       return coins.length;
-    },
-    get minions() {
-      return minions;
     },
     hit(x, y) {
       const m = minions.find(o => o.started && !o.gone && Math.abs(o.x - x) < 24 && y < o.y + 6 && y > o.y - 44);

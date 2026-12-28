@@ -12,7 +12,7 @@ const root = document.documentElement;
 /** These start the game from anywhere on the page. */
 const START = ['Space', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
 const SCROLLING = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
-const TOUCH = { left: 'ArrowLeft', right: 'ArrowRight', jump: 'Space' };
+const TOUCH = { left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown', jump: 'Space' };
 
 export interface Options {
   /** The visitor asked their system for less motion. */
@@ -85,8 +85,8 @@ function listenToKeys(s: State, { calm, toggle }: Options): void {
       e.preventDefault();
     if (!e.repeat && JUMPS.includes(e.code))
       me.buffer = 0.12;
-    if ((e.code === 'ArrowDown' || e.code === 'KeyS') && me.on && !e.repeat && !s.finale && me.on.kind !== 'ship')
-      dropDown(s);
+    if ((e.code === 'ArrowDown' || e.code === 'KeyS') && !e.repeat)
+      letDown(s);
     keys.add(e.code);
     pressed.add(e.code);
   });
@@ -101,6 +101,12 @@ function listenToKeys(s: State, { calm, toggle }: Options): void {
     keys.clear();
     pressed.clear();
   });
+}
+
+/** He drops through the line he stands on. In the ship, down is a direction. */
+function letDown(s: State): void {
+  if (s.me.on && !s.finale && s.me.on.kind !== 'ship')
+    dropDown(s);
 }
 
 /** Each finger presses the control under it, also when it slides from one to the next. */
@@ -121,6 +127,8 @@ function listenToTouch(s: State): void {
       s.keys.add(code);
     if (code === TOUCH.jump)
       s.me.buffer = 0.12;
+    if (code === TOUCH.down)
+      letDown(s);
     for (const button of find('button', pad)) button.classList.toggle('down', down.has(TOUCH[button.dataset.key as keyof typeof TOUCH]));
   }
   const under = (e: PointerEvent): string | undefined => {
@@ -166,10 +174,12 @@ let trail: { t: number; x: number; y: number }[] = [];
 /** He can be picked up anywhere, and thrown. */
 function dragHim(s: State): void {
   const { me } = s;
+  let holder = -1;
   him.addEventListener('pointerdown', (e) => {
-    if (s.act === 'enter' || s.finale || e.button)
+    if (s.act === 'enter' || s.finale || s.held || e.button)
       return;
     e.preventDefault();
+    holder = e.pointerId;
     him.setPointerCapture(e.pointerId);
     cancel(s);
     s.held = { x: e.clientX, y: e.clientY };
@@ -178,14 +188,18 @@ function dragHim(s: State): void {
     root.classList.add('holding');
   });
   him.addEventListener('pointermove', (e) => {
-    if (!s.held)
+    if (!s.held || e.pointerId !== holder)
       return;
     s.held = { x: e.clientX, y: e.clientY };
     trail.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
     trail = trail.filter(({ t }) => e.timeStamp - t < 90);
   });
-  him.addEventListener('pointerup', e => letGo(s, e.timeStamp));
-  him.addEventListener('pointercancel', e => letGo(s, e.timeStamp));
+  for (const type of ['pointerup', 'pointercancel'] as const) {
+    him.addEventListener(type, (e) => {
+      if (e.pointerId === holder)
+        letGo(s, e.timeStamp);
+    });
+  }
 }
 
 export function letGo(s: State, now = trail.at(-1)?.t ?? 0): void {
@@ -211,16 +225,16 @@ export function letGo(s: State, now = trail.at(-1)?.t ?? 0): void {
 function dragWords(s: State): void {
   let dropped = -1e3;
   addEventListener('pointerdown', (e) => {
-    if (!s.playing || s.finale || e.button || s.me.on?.kind === 'ship')
+    if (!s.playing || s.finale || s.drag || e.button || s.me.on?.kind === 'ship')
       return;
     const element = (e.target as Element).closest?.('.w, .l');
     const g = element && s.grounds.find(o => o.element === element);
     if (g)
-      s.drag = { g, x: e.pageX - g.dx, y: e.pageY - g.dy, moved: false, sx: e.pageX, sy: e.pageY };
+      s.drag = { g, id: e.pointerId, x: e.pageX - g.dx, y: e.pageY - g.dy, moved: false, sx: e.pageX, sy: e.pageY };
   });
   addEventListener('pointermove', (e) => {
     const { drag } = s;
-    if (!drag || (!drag.moved && Math.hypot(e.pageX - drag.sx, e.pageY - drag.sy) < 5))
+    if (drag?.id !== e.pointerId || (!drag.moved && Math.hypot(e.pageX - drag.sx, e.pageY - drag.sy) < 5))
       return;
     const { g } = drag;
     drag.moved = true;
@@ -231,8 +245,10 @@ function dragWords(s: State): void {
     place(g);
   });
   for (const type of ['pointerup', 'pointercancel'] as const) {
-    addEventListener(type, () => {
-      if (s.drag?.moved) {
+    addEventListener(type, (e) => {
+      if (s.drag?.id !== e.pointerId)
+        return;
+      if (s.drag.moved) {
         dropped = performance.now();
         root.classList.remove('holding');
         s.drag.g.speed += 60;

@@ -7,7 +7,7 @@ import { find, FONT, make, place, readPage, splitWords } from './page';
 import { stand } from './physics';
 import { begin, cancel } from './pilot';
 import { createScenes, entrance, goHome, hideWords, sitStill } from './scenes';
-import { clamp, createState, ease } from './state';
+import { clamp, createState, ease, isSoft } from './state';
 import { burst, confetti, step } from './step';
 import { carried, moveStops, spot } from './stops';
 import { createToys } from './tricks';
@@ -25,9 +25,12 @@ export async function start(): Promise<void> {
   let running = true;
   function fail(error: unknown): void {
     running = false;
+    s.playing = false;
     root.className = '';
     layer.remove();
     for (const element of find('.w, .l')) element.removeAttribute('style');
+    for (const element of find('.stop')) element.classList.remove('gone');
+    for (const element of find('main a')) element.removeAttribute('tabindex');
     console.error(error);
   }
   try {
@@ -48,14 +51,17 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
   const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
   const paper = theme.content;
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  /** The visitor asked for less motion, and has not started the game. */
-  const calm = (): boolean => lessMotion.matches && !s.playing;
+  /** Nothing moves: the visitor asked for less motion and has not started the game, or the game has failed. */
+  const calm = (): boolean => !running() || (lessMotion.matches && !s.playing);
+  /** On a slow connection the page is already shown, and being read. */
+  const late = !root.classList.contains('js');
   let won = false;
   let shape = '';
 
   const look = (): void => {
     s.view = { top: scrollY, width: innerWidth, height: innerHeight };
   };
+  root.classList.add('js');
   look();
   splitWords();
   setUpDrawing();
@@ -111,8 +117,20 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
     history.scrollRestoration = 'auto';
   }
 
+  /** Puts every word back in its place, whole. */
+  function tidy(): void {
+    for (const g of s.grounds) {
+      Object.assign(g, { hidden: false, rising: false, sand: 0, dx: 0, dy: 0, push: 0, speed: 0, ripple: null });
+      if (!isSoft(g))
+        continue;
+      place(g);
+      g.element!.style.zIndex = '';
+    }
+    s.grains = [];
+  }
+
   async function toggle(on: boolean): Promise<void> {
-    if (on === s.playing || s.act === 'enter')
+    if (on === s.playing || s.act === 'enter' || !running())
       return;
     letGo(s);
     const swap = (): void => {
@@ -127,17 +145,10 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
       toys.reset();
       for (const stop of s.stops) stop.state = 'free';
       count();
-      for (const g of s.grounds) {
-        Object.assign(g, { sand: 0, dx: 0, dy: 0, push: 0, speed: 0, ripple: null });
-        if (g.kind !== 'word' && g.kind !== 'letter')
-          continue;
-        place(g);
-        g.element!.style.zIndex = '';
-      }
+      tidy();
       // The ground he stands on no longer bounces, and may have been put back.
       if (me.on)
         me.y = me.on.y;
-      s.grains = [];
       me.hurt = 0;
       me.leap = null;
       me.camera = me.y;
@@ -156,6 +167,9 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
           sitStill(s);
       }
       label();
+      // The corner button goes away when the large one is in view. The focus must not go with it.
+      if (!on && document.activeElement === corner && !root.classList.contains('deep'))
+        invite?.focus({ preventScroll: true });
     };
     root.style.setProperty('--cx', `${me.x}px`);
     root.style.setProperty('--cy', `${clamp(me.y - scrollY, 0, innerHeight)}px`);
@@ -179,7 +193,7 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
       ready();
     measure();
     if (s.finale) {
-      s.finale = false;
+      won = true;
       void toggle(false);
       return;
     }
@@ -205,7 +219,7 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
     sitStill(s);
     ready();
   }
-  else if (location.hash || visit?.type === 'back_forward' || scrollY > 0) {
+  else if (late || location.hash || visit?.type === 'back_forward' || scrollY > 0) {
     Object.assign(me, { x: s.edge.right - 100, y: scrollY - 20 });
     ready();
   }
@@ -232,11 +246,10 @@ function run(s: State, running: () => boolean, fail: (error: unknown) => void): 
     if (!calm())
       return;
     cancel(s);
-    if (s.act === 'enter') {
-      for (const g of s.grounds) Object.assign(g, { hidden: false, push: 0, speed: 0 });
-      s.grounds.filter(({ kind }) => kind === 'word' || kind === 'letter').forEach(place);
+    toys.reset();
+    tidy();
+    if (s.act === 'enter')
       ready();
-    }
     s.bits = [];
     sitStill(s);
   });

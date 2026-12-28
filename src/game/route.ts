@@ -1,6 +1,6 @@
 import type { Ground, State } from './state';
 
-import { G, JUMP, REACH, RUN } from './physics';
+import { drift, fallTime, G, JUMP, REACH, RUN } from './physics';
 import { clamp, top } from './state';
 
 export interface Step {
@@ -29,8 +29,8 @@ export function reach(a: Ground, x: number, b: Ground, width: number): null | St
     return { kind: 'walk', b, to, far: 0, cost: walk + gap / RUN };
   if (rise > REACH)
     return null;
-  const drop = rise < -14 ? Math.sqrt(-2 * rise / G) : 0;
-  if (drop && gap < RUN * drop * 0.7)
+  const drop = rise < -14 ? fallTime(-rise) : 0;
+  if (drop && gap < drift(drop) * 0.9)
     return { kind: 'drop', b, to, far: 0, cost: walk + drop + 0.08 };
   const air = (JUMP + Math.sqrt(JUMP ** 2 - 2 * G * rise)) / G;
   const far = RUN * air * 0.75;
