@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .astro/
+.eslintcache
 .DS_Store
 *.log
 # Rendered by prototypes/c/render.mjs, 36 MB

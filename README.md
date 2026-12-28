@@ -9,6 +9,8 @@ Personal portfolio and project showcase built with [Astro](https://astro.build).
 ```bash
 npm install
 npm run dev       # local dev server at localhost:4321
+npm run test      # unit tests
+npm run lint      # ESLint
 npm run build     # production build to dist/
 npm run preview   # preview production build locally
 ```
@@ -27,5 +29,5 @@ public/         # Static assets (favicon, CNAME)
 
 ## Deployment
 
-Pushes to `master` trigger automatic deployment to GitHub Pages
-via the workflow in `.github/workflows/deploy.yml`.
+The site is on GitHub Pages. To publish what is on `master`, start the
+"Deploy to GitHub Pages" workflow from the Actions tab on GitHub.

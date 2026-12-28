@@ -1,11 +1,11 @@
 export interface Project {
-  title: string;
+  article?: string;
   date: string;
   description: string;
-  tags: string[];
-  repo?: string;
   live?: string;
-  article?: string;
+  repo?: string;
+  tags: string[];
+  title: string;
 }
 
 export const projects: Project[] = [

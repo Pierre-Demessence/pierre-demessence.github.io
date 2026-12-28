@@ -67,8 +67,8 @@ Started at: 6759247
 
 ## Checklist
 
-- [ ] **B1.1 Base.** `deploy.yml` without its `push` trigger. Vitest and ESLint, both run in the workflow before the build. The data files, the font, the redirects. The current pages stay until B1.2.
-- [ ] **B1.2 Layout of every page, without the game.** Home, résumé and lost page as static pages with the real content, the menu, the two project pictures, the phone and the ship, and a still picture of the character and of the touch controls, on desktop and phone. Replaces the current pages, components and styles.
+- [x] **B1.1 Base.** `deploy.yml` without its `push` trigger. Vitest and ESLint, both run in the workflow before the build. The data files and the font package. The current pages stay until B1.2.
+- [ ] **B1.2 Layout of every page, without the game.** Home, résumé and lost page as static pages with the real content, the menu, the two project pictures, the phone and the ship, and a still picture of the character and of the touch controls, on desktop and phone. Replaces the current pages, components and styles, so the redirects of AC5 come with it.
   - Needs you: look at the pages on desktop and phone, and choose (stops the run)
 - [ ] **B1.3 The world and his movement.** Ground reading, physics, route planner and following, in TypeScript, with tests for AC6 and AC7.
 - [ ] **B1.4 Opening, tricks, playing and ending.** As in the prototype, on the full page. The lost page and the résumé.

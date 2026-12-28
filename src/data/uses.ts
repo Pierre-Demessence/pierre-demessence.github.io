@@ -1,6 +1,6 @@
 export interface UsesCategory {
-  title: string;
   items: UsesItem[];
+  title: string;
 }
 
 export interface UsesItem {

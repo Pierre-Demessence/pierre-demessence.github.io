@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { experience, education } from '../data/experience';
+import { education, experience, period } from '../data/experience';
 ---
 
 <BaseLayout title="Resume - Pierre Demessence" description="Work experience and education of Pierre Demessence.">
@@ -25,7 +25,7 @@ import { experience, education } from '../data/experience';
             <div class="timeline__content">
               <div class="timeline__header">
                 <h3 class="timeline__role">{job.role}</h3>
-                <span class="timeline__period">{job.period}</span>
+                <span class="timeline__period">{period(job)}</span>
               </div>
               <p class="timeline__company">{job.company} &middot; {job.location}</p>
               <p class="timeline__desc">{job.description}</p>
@@ -56,7 +56,6 @@ import { experience, education } from '../data/experience';
                 <span class="timeline__period">{edu.period}</span>
               </div>
               <p class="timeline__company">{edu.school} &middot; {edu.location}</p>
-              {edu.description && <p class="timeline__desc">{edu.description}</p>}
             </div>
           </article>
         ))}

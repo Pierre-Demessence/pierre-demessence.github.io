@@ -1,5 +1,5 @@
-import { education, experience, period, skills } from './data/experience.ts';
-import { profiles } from './data/links.ts';
+import { education, experience, period, skills } from '../../src/data/experience.ts';
+import { profiles } from '../../src/data/links.ts';
 import { drawHero, lookAt } from './hero.js';
 
 const main = document.querySelector('main');
