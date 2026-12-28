@@ -6,6 +6,8 @@ Replace the current site with prototype A as a finished site: the four projects 
 
 Started at: 6759247
 
+Status: B1.1 and B1.2 are built. The user looks at the pages of B1.2 and chooses, then B1.3 starts.
+
 ## Request
 
 > "What I want is something extremely impressive. Something that in a few seconds make people think 'wow this website is insane! How can this exist!'"
@@ -68,8 +70,12 @@ Started at: 6759247
 ## Checklist
 
 - [x] **B1.1 Base.** `deploy.yml` without its `push` trigger. Vitest and ESLint, both run in the workflow before the build. The data files and the font package. The current pages stay until B1.2.
-- [ ] **B1.2 Layout of every page, without the game.** Home, résumé and lost page as static pages with the real content, the menu, the two project pictures, the phone and the ship, and a still picture of the character and of the touch controls, on desktop and phone. Replaces the current pages, components and styles, so the redirects of AC5 come with it.
+- [x] **B1.2 Layout of every page, without the game.** Home, résumé and lost page as static pages with the real content, the menu, the two project pictures, the phone and the ship, and a still picture of the character and of the touch controls, on desktop and phone. Replaces the current pages, components and styles, so the redirects of AC5 come with it.
   - Needs you: look at the pages on desktop and phone, and choose (stops the run)
+  - Decided during the run: the menu stays at the top of the page and scrolls away, since reading should stay calm. The alternative is a menu that stays in view, shown by `?menu=follow`; `.menu-follows` at the end of `src/styles/page.css` holds it. Delete the one that is not chosen.
+  - Decided during the run: on a touch screen the corner button that leaves the game says "Read" instead of "Esc", and the arrow keys on "Play this page" are hidden, since a phone has neither key.
+  - Decided during the run: "Print or save as PDF" is beside the profiles on the résumé, since the menu takes its place at the top.
+  - `src/game/still.ts` draws the still pictures, with `?play` for the page while playing. B1.3 and B1.4 replace it.
 - [ ] **B1.3 The world and his movement.** Ground reading, physics, route planner and following, in TypeScript, with tests for AC6 and AC7.
 - [ ] **B1.4 Opening, tricks, playing and ending.** As in the prototype, on the full page. The lost page and the résumé.
 - [ ] **B1.5 Phone.** Finger dragging, touch controls, and jump distances that fit a narrow page.

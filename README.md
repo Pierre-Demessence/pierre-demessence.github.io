@@ -19,11 +19,13 @@ npm run preview   # preview production build locally
 
 ```text
 src/
-  components/   # Reusable Astro components (Header, Footer, ProjectCard)
-  data/         # TypeScript data files (projects list)
-  layouts/      # Page layouts (BaseLayout)
-  pages/        # File-based routing (index, projects)
-  styles/       # Global CSS and design tokens
+  assets/       # Project pictures
+  components/   # Astro components (menu, project)
+  data/         # Projects, jobs and profiles
+  game/         # The character and what he meets
+  layouts/      # The head shared by every page
+  pages/        # Home, résumé and page not found
+  styles/       # CSS
 public/         # Static assets (favicon, CNAME)
 ```
 

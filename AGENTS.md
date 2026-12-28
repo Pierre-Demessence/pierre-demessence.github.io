@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Personal site of Pierre Demessence, a static Astro site, and the prototypes of the one that will replace it.
+Personal site of Pierre Demessence, a static Astro site that is being rebuilt as a page that is secretly a game (`docs/plans/new-site.md`).
 
 ## Commands
 
@@ -16,14 +16,15 @@ Personal site of Pierre Demessence, a static Astro site, and the prototypes of t
 
 ## Layout
 
-- `src/data/`: projects, jobs, profiles and tools. Adding one is an edit here only.
-- `src/pages/`: `index`, `projects`, `resume`, `uses` (not in the menu), `404`.
-- `src/components/`, `src/layouts/`, `src/styles/global.css`: the shared parts and the theme's colours.
-- `prototypes/`: pages outside the Astro build, never published. `a-*.html` with `a/` is the direction chosen for the next site, where the page is secretly a game. `b-zoom.html` and `c-object.html` are the two that were not chosen.
+- `src/data/`: projects, jobs and profiles. Adding one is an edit here only. A project's picture goes in `src/assets/`.
+- `src/pages/`: `index`, `resume`, `404`. The addresses of older pages redirect, in `astro.config.ts`.
+- `src/components/`, `src/layouts/Page.astro`, `src/styles/`: the shared parts. `base.css` is for every page, `page.css` for the home and lost pages, `resume.css` for the résumé.
+- `src/game/`: the character and what he meets.
+- `prototypes/`: pages outside the Astro build, never published. `a-*.html` with `a/` is the direction chosen for the site. `b-zoom.html` and `c-object.html` are the two that were not chosen.
 
 ## Docs map
 
-- `docs/plans/new-site.md`: the plan of the next site.
+- `docs/plans/new-site.md`: the plan of the site being built.
 - `docs/backlog.md`: everything not done.
 - `docs/decisions.md`: choices that look odd without their reason.
 - `docs/assets.md`: where the fonts and the generated visuals come from.

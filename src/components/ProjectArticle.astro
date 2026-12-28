@@ -1,0 +1,33 @@
+---
+import type { Project } from '../data/projects';
+import { Image } from 'astro:assets';
+
+interface Props {
+  project: Project;
+}
+
+const { title, date, description, tags, live, repo, article, picture, trick } = Astro.props.project;
+const links = [
+  { label: 'Live Demo', url: live },
+  { label: 'Repository', url: repo },
+  { label: 'Press Archive', url: article },
+].filter(({ url }) => url);
+---
+
+<article data-trick={trick}>
+  <div>
+    <h2 data-solid>{title}</h2>
+    <p data-solid>{description}</p>
+    <p class="facts" data-solid>{[date, ...tags].join(', ')}</p>
+    <p class="links" data-solid>
+      {links.map(({ label, url }) => <a href={url} aria-label={`${label}, ${title}`}>{label}</a>)}
+    </p>
+  </div>
+  {picture && (
+    <figure class="picture">
+      <Image src={picture.src} alt={picture.alt} widths={[400, 640, 960, picture.src.width]} sizes="(max-width: 48rem) 86vw, 40vw" />
+    </figure>
+  )}
+  {trick === 'phone' && <figure class="phone" aria-hidden="true"><canvas></canvas></figure>}
+  {trick === 'ship' && <figure class="stars" aria-hidden="true"><canvas></canvas></figure>}
+</article>
