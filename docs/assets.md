@@ -16,5 +16,5 @@
 | --- | --- | --- |
 | Favicon, a plain orange square | `public/favicon.svg` | Square SVG, readable at 16 px, no initials |
 | Orange block character | `src/game/hero.ts` and `prototypes/a/hero.js`, drawn on a canvas | Readable at 30 px. Poses: run, jump, sit, dangle, point, sleep, with eyes that can look anywhere |
-| Block ship, minions and gold coins | `src/game/props.ts` (the ship) and `prototypes/a/props.js`, drawn on a canvas | The character's flat blocks. The ship is about 170 x 60 px with an open cockpit, a minion about 34 px tall |
+| Block ship, minions and gold coins | `src/game/props.ts` and `prototypes/a/props.js`, drawn on a canvas | The character's flat blocks. The ship is about 170 x 60 px with an open cockpit, a minion about 34 px tall |
 | Voxel miniatures: room, black hole, sand block, cut planet | `prototypes/c/models.js`, rendered to `prototypes/c/frames/` | 704 frames of the same size, one continuous turn |

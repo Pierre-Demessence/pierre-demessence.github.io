@@ -28,6 +28,14 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Until the game runs, the page waits for it to hide what the opening reveals. If it never does, the page shows. -->
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      setTimeout(() => {
+        const { classList } = document.documentElement;
+        if (!classList.contains('set')) classList.remove('js');
+      }, 3000);
+    </script>
     <link rel="preload" href={newsreader} as="font" type="font/woff2" crossorigin />
   </head>
   <body data-page={page}>

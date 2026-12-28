@@ -1,13 +1,16 @@
 :root.play { --paper: #1b1740; --ink: #fff3da; --soft: #b9aee0; --line: #3a3474; --stop: #ffd23f; }
 body { font-size: clamp(1.25rem, 1rem + 0.75vw, 1.75rem); line-height: 1.55; overflow-x: clip; }
-.play body { user-select: none; }
+.play body { -webkit-user-select: none; user-select: none; }
+/* The camera moves the page while he plays, not the finger. */
+.play, .play body { touch-action: none; }
 main { width: min(86vw, 78rem); margin: 0 auto; padding-bottom: min(28vh, 12rem); }
 /* Over the top of the page, so that the name stays in the middle of the window. */
 .menu { position: absolute; inset: 0 0 auto; width: min(86vw, 78rem); margin: 0 auto; z-index: 2; }
 .play .menu { visibility: hidden; }
 
 /* Heights stop growing on a tall window, so that one jump always reaches the next line up. */
-.hero { height: min(100vh, 60rem); min-height: 40rem; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 3.25rem 2rem;
+/* Never so tall that he cannot jump back up to the button from the line under it. */
+.hero { height: min(100vh, 60rem, 72vw); min-height: 40rem; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 3.25rem 2rem;
   /* In a wide window the name outgrows the column, and the button follows its end. */
   margin-right: calc(-1 * clamp(0rem, 50vw - 43rem, 14rem)); }
 h1 { grid-column: 1 / -1; font-weight: 400; font-size: clamp(4.5rem, 13.2vw, 15rem); line-height: 1; letter-spacing: -0.035em; }
@@ -16,10 +19,14 @@ h1 .line + .line { margin-left: 0.62em; }
 .lead { max-width: 25em; }
 @media (min-width: 100rem) { .lead { font-size: 1.2em; } }
 .invite { display: flex; align-items: center; justify-content: center; gap: 0.9em; font: inherit; font-size: 1.15em; line-height: 1; color: #1b1740; background: #ff6a3d; border: 0; border-radius: 1rem; padding: 0.75em 0.85em 0.75em 1.1em; cursor: pointer; box-shadow: 0 0.3rem 0 #b63d18; visibility: hidden; }
-.ready .invite { visibility: visible; }
+.ready .invite { visibility: visible; animation: pop 0.5s cubic-bezier(0.3, 0.7, 0.3, 1); }
+@keyframes pop { from { scale: 0; } 45% { scale: 1.12; } 72% { scale: 0.97; } to { scale: 1; } }
 .invite span { min-width: 6.6em; text-align: center; }
 .invite kbd { display: inline-block; font: 600 0.95em/1 system-ui, sans-serif; padding: 0.3em 0.42em; border-radius: 0.4em; background: #fff3da; box-shadow: 0 0.16em 0 #7c2508; }
 .invite kbd + kbd { margin-left: -0.55em; }
+.invite.hit kbd { animation: press 0.32s 2; }
+.invite.hit kbd + kbd { animation-delay: 0.16s; }
+@keyframes press { 50% { transform: translateY(0.14em); box-shadow: 0 0.02em 0 #7c2508; background: #ffd23f; } }
 .invite:hover { background: #ff7d55; }
 .play .invite kbd { display: none; }
 
@@ -41,13 +48,35 @@ figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .about dt { font-size: 0.8em; color: var(--soft); }
 .end { padding-top: min(16vh, 7.5rem); border-top: 1px solid var(--line); }
 
+/* Before the opening. */
+.js:not(.set) main { visibility: hidden; }
+.js:not(.ready) article { border-color: transparent; }
+.js:not(.ready) figure { clip-path: inset(100% 0 0); }
+article { transition: border-color 0.5s; }
+figure { clip-path: inset(0); transition: clip-path 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Without the script there is nothing to draw in them. */
+html:not(.js) :is(.phone, .stars) { display: none; }
+
 /* What the game shows over the page. */
 .w { display: inline-block; white-space: pre; }
 .stop { color: var(--stop); }
-.him { position: absolute; z-index: 3; }
-.world { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 3; }
+.stop.gone { visibility: hidden; }
+/* The sentence as it was, for a screen reader. The words that can move are hidden from it. */
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; -webkit-user-select: none; user-select: none; }
+[data-solid], [data-solid] a { position: relative; }
+.play .w, .play .l { cursor: grab; position: relative; touch-action: none; }
+.holding, .holding * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+::selection { background: #ffd23f; color: #1b1740; }
+.layer { position: absolute; left: 0; top: 0; width: 100%; overflow: clip; pointer-events: none; z-index: 3; }
+.him { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.him canvas { position: absolute; pointer-events: none; }
+.bezel { position: absolute; left: 0; top: 0; border: 14px solid #0b0a20; border-radius: 2.25rem; }
+.play .bezel { border-color: #6d63ab; }
+.boat, .gold { position: absolute; left: 0; top: 0; }
+.tag { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font: 600 0.8125rem/1 system-ui, sans-serif; text-transform: uppercase; padding: 0.35em 0.7em 0.35em 0.55em; color: #1d1b18; background: #ff6b66; border-radius: 2px; box-shadow: 0 2px 5px rgb(0 0 0 / 0.35); }
+.world { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .dots, .leave { position: fixed; z-index: 4; visibility: hidden; }
-.play .dots, .play .leave, .deep .leave { visibility: visible; }
+.play .dots, .play .leave, .deep.ready .leave { visibility: visible; }
 .dots { left: 3.5vw; top: 50%; translate: -50% -50%; display: grid; gap: 0.75rem; }
 .dots i { width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid #6d63ab; transition: background 0.2s, border-color 0.2s; }
 .dots .full { background: #ffd23f; border-color: #ffd23f; }
@@ -56,6 +85,8 @@ figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .touch { position: fixed; inset: auto 0 0; z-index: 4; display: none; gap: 0.75rem; padding: 0 1.25rem max(1.5rem, env(safe-area-inset-bottom)); pointer-events: none; }
 .touch button { pointer-events: auto; touch-action: none; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; border-radius: 1.25rem; color: #fff3da; background: #3a3474; box-shadow: 0 0.3rem 0 #0f0c28; }
+.touch button { -webkit-touch-callout: none; }
+.touch .down { translate: 0 0.2rem; box-shadow: 0 0.1rem 0 #0f0c28; }
 .touch svg { display: block; width: 2.25rem; margin: auto; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .touch [data-key='jump'] { margin-left: auto; width: 5.5rem; color: #1b1740; background: #ff6a3d; box-shadow: 0 0.3rem 0 #b63d18; }
 @media (pointer: coarse) {
@@ -65,7 +96,7 @@ figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 }
 
 @media (max-width: 48rem) {
-  .hero { height: min(100svh, 46rem); min-height: 34rem; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; margin-right: 0; }
+  .hero { height: min(100svh, 44rem); min-height: 34rem; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; margin-right: 0; }
   h1 { font-size: min(16.4vw, 7rem); }
   h1 .line + .line { margin-left: 0; }
   .invite { justify-self: start; margin-top: 2rem; }
@@ -80,7 +111,12 @@ figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .leave { right: 1rem; top: 1rem; translate: none; }
 }
 
-/* To compare in B1.2: a menu that stays in view. */
-.menu-follows .menu { position: fixed; }
-.menu-follows .menu::before { content: ''; position: absolute; inset: 0 -50vw; z-index: -1; background: var(--paper); }
-@media (max-width: 48rem) { .menu-follows .leave { top: auto; bottom: 1rem; } }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: open 0.7s cubic-bezier(0.6, 0, 0.2, 1); }
+@keyframes open { from { clip-path: circle(0 at var(--cx) var(--cy)); } to { clip-path: circle(150vmax at var(--cx) var(--cy)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ready .invite, .invite.hit kbd { animation: none; }
+  article, figure, .dots i { transition: none; }
+  :root:not(.play) .him { pointer-events: none; }
+}
