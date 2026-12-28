@@ -7,6 +7,15 @@ import { profiles } from '../data/links';
 import { projects } from '../data/projects';
 import Page from '../layouts/Page.astro';
 import '../styles/page.css';
+
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  'name': 'Pierre Demessence',
+  'jobTitle': 'Software Developer',
+  'url': Astro.site,
+  'sameAs': Object.values(profiles).map(({ url }) => url),
+};
 ---
 
 <Page
@@ -14,6 +23,7 @@ import '../styles/page.css';
   title="Pierre Demessence, software developer"
   description="Software developer. I build web apps, games and game engines."
 >
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
   <Menu />
   <main>
     <section class="hero">

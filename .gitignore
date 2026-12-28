@@ -4,5 +4,3 @@ dist/
 .eslintcache
 .DS_Store
 *.log
-# Rendered by prototypes/c/render.mjs, 36 MB
-prototypes/c/frames/

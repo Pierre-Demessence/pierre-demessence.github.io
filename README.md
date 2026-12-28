@@ -1,6 +1,8 @@
 # pierre.demessence.fr
 
-Personal portfolio and project showcase built with [Astro](https://astro.build).
+My personal site, built with [Astro](https://astro.build). The page is also a game: press Space, and run and jump on its words.
+
+![The home page: my name in large letters, and a small orange character on the button "Play this page"](public/share.png)
 
 **Live**: [pierre.demessence.fr](https://pierre.demessence.fr)
 
@@ -22,11 +24,11 @@ src/
   assets/       # Project pictures
   components/   # Astro components (menu, project)
   data/         # Projects, jobs and profiles
-  game/         # The character and what he meets
+  game/         # The character, his world and the game
   layouts/      # The head shared by every page
   pages/        # Home, résumé and page not found
   styles/       # CSS
-public/         # Static assets (favicon, CNAME)
+public/         # Static assets (icons, sharing pictures, CNAME)
 ```
 
 ## Deployment

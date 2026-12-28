@@ -25,7 +25,6 @@ export default antfu(
       'dist/**',
       '.astro/**',
       'docs/**',
-      'prototypes/**',
     ],
     markdown: false,
     type: 'app',

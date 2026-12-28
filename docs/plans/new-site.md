@@ -80,7 +80,8 @@ Status: the user has seen the pages of B1.2 and said to continue, with the menu 
 - [x] **B1.4 Opening, tricks, playing and ending.** As in the prototype, on the full page. The lost page and the résumé.
 - [x] **B1.5 Phone.** Finger dragging, touch controls, and jump distances that fit a narrow page.
 - [x] **B1.6 For everyone.** Reduced motion, no script, keyboard, screen reader, Firefox and WebKit.
-- [ ] **B1.7 Search and sharing, and clearing up.** Titles, descriptions, structured data, icon (his face), sharing picture. Delete `prototypes/`. Update `AGENTS.md`, `README.md`, `docs/assets.md`, `docs/decisions.md`, and write `docs/technical/game.md`.
+- [x] **B1.7 Search and sharing, and clearing up.** Titles, descriptions, structured data, icon (his face), sharing picture. Delete `prototypes/`. Update `AGENTS.md`, `README.md`, `docs/assets.md`, `docs/decisions.md`, and write `docs/technical/game.md`.
+  - Decided during the run: the résumé has its own sharing picture. The lost page is kept out of search engines.
 
 ## For the user
 
