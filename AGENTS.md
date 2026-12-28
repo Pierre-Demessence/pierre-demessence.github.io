@@ -22,7 +22,6 @@ Personal site of Pierre Demessence, a static Astro site. Its home page is secret
 
 ## Docs map
 
-- `docs/plans/new-site.md`: the plan of this site, kept until the user has tried it.
 - `docs/technical/game.md`: how the game works, how to add a project, and what to do after a change of layout.
 - `docs/backlog.md`: everything not done.
 - `docs/decisions.md`: choices that look odd without their reason.

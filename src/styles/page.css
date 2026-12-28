@@ -22,10 +22,11 @@ h1 .line + .line { margin-left: 0.62em; }
 .ready .invite { visibility: visible; animation: pop 0.5s cubic-bezier(0.3, 0.7, 0.3, 1); }
 @keyframes pop { from { scale: 0; } 45% { scale: 1.12; } 72% { scale: 0.97; } to { scale: 1; } }
 .invite span { min-width: 6.6em; text-align: center; }
-.invite kbd { display: inline-block; font: 600 0.95em/1 system-ui, sans-serif; padding: 0.3em 0.42em; border-radius: 0.4em; background: #fff3da; box-shadow: 0 0.16em 0 #7c2508; }
+.invite kbd { display: inline-block; box-sizing: border-box; min-width: 1.7em; text-align: center; font: 600 0.95em/1 system-ui, sans-serif; padding: 0.3em 0.42em; border-radius: 0.4em; background: #fff3da; box-shadow: 0 0.16em 0 #7c2508; }
 .invite kbd + kbd { margin-left: -0.55em; }
 .invite.hit kbd { animation: press 0.32s 2; }
 .invite.hit kbd + kbd { animation-delay: 0.16s; }
+.invite.hit kbd + kbd + kbd { animation-delay: 0.32s; }
 @keyframes press { 50% { transform: translateY(0.14em); box-shadow: 0 0.02em 0 #7c2508; background: #ffd23f; } }
 .invite:hover { background: #ff7d55; }
 .play .invite kbd { display: none; }

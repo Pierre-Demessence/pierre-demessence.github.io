@@ -6,7 +6,6 @@ One line per item: bugs, debt and ideas share the `B` counter.
 
 ## Features
 
-- **B1** The site where the page is a game: `docs/plans/new-site.md`. Built, to be tried by the user.
 - **B2** A world for ProcPlanet: a small round planet he can run all the way around. Needs B5 to add the project.
 - **B3** A world for the ECS engine: a crowd that follows the player's keys. Needs B5 to add the project.
 - **B4** A world for Dungeon: a dark level where he carries the light. Needs B5 to add the project.
