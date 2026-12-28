@@ -4,6 +4,8 @@
 
 Replace the current site with prototype A as a finished site: the four projects already published, the new résumé and About, a phone version, and the same character, movement and tricks the user already approved.
 
+Started at: 6759247
+
 ## Request
 
 > "What I want is something extremely impressive. Something that in a few seconds make people think 'wow this website is insane! How can this exist!'"
@@ -22,25 +24,29 @@ Replace the current site with prototype A as a finished site: the four projects 
 
 > "For the introduction let's remove the simulated world for now, maybe let's say games instead. And we'll review this sentence as we add more projects."
 
+> (asked whether to correct this plan to match the latest prototype, with its four new tricks, its jump and Space to start, then build up to the pages of B1.2) "Ah yes, so yes let's do that"
+
 ## Source data
 
 - `prototypes/a/data/experience.ts` and `links.ts`: jobs, education, skills, profiles. The CareGame job holds the press article as `link`.
 - `src/data/projects.ts`, the published file: Idle LoL, Steam AI Games Indicator, CareGame and Epitech R-Type, each with a date, a description, tags and one link (`live`, `repo` or `article`). Used as it is.
-- Pictures: `badge1.jpg` (675x292), `badge2.jpg` (1207x610) and `banner.jpg` (1258x535) in the SteamAIGamesIndicator repository. CareGame has none here, and the R-Type repository holds the game's sprites; no screenshot was found in it.
+- Pictures: `prototypes/a/pictures/idlelol.png` (1280x900) and `steam.jpg` (1207x610). CareGame and R-Type have none: the phone and the ship are drawn.
 - Introduction: "Software developer. I build web apps, games and game engines." The page descriptions for search and sharing say the same, without simulated worlds.
 - `git show 651dd79:src/pages/index.astro`: the About text (`.statement`) and the structured data for search engines.
 
 ## Acceptance criteria
 
 - **AC1** The home page shows, in order: name and introduction, the 4 published projects in the order of the data file, About with skills, "Say hello" with the links.
-- **AC2** Each project shows its published title, date, description, tags and link. Idle LoL shows a real screenshot and Steam AI Games Indicator a picture from its repository, with no trick. The prototype's three tricks stay: he rides the planets beside R-Type, bounces along the bars beside CareGame, and the About title crumbles under him.
+- **AC2** Each project shows its published title, date, description, tags and link. Idle LoL and Steam AI Games Indicator show their screenshot, CareGame a phone that streams the page live, R-Type a ship among stars.
+- **AC15** Each project keeps its trick from `prototypes/a-game.html`. While reading: he sleeps on the Idle LoL title and wakes up rich, the badge "Uses AI" lands on his head, he runs through the game inside the phone, and he shoots the R-Type title to pieces from the ship. While playing: waves of minions to jump on, a badge on each word he lands on in the Steam project, and the ship to fly for 12 seconds.
 - **AC3** A menu leads to Projects, About and Résumé from every page. It is hidden while playing, and it is not a platform.
 - **AC4** `/resume` shows the full résumé with the CareGame article, and prints as in the prototype. An unknown address shows the lost page.
 - **AC5** `/projects` leads to the projects on the home page, and `/uses` to the home page.
 - **AC6** From every line, he can reach every title and the button, at 2528x1247, 1440x810, 1280x720 and 390x844. Checked by a test on the route planner and by a browser script.
-- **AC7** His own jumps and the player's have the same height, whatever the frame rate.
-- **AC8** On a phone, reading works as on desktop: he follows, sits, and can be picked up with a finger without blocking scrolling elsewhere. "Play this page" shows touch controls: left, right, jump.
-- **AC9** With reduced motion on in the system, the page is complete at once, he sits still while the visitor reads, and nothing moves until they press "Play this page".
+- **AC7** A full jump of the player is as high as his own, whatever the frame rate. A short press is a hop that brings him back to the line he left.
+- **AC16** Space, the left and right arrows and WASD start the game from anywhere on the page. Space on a button presses it, Shift and Space scrolls up, and a key typed with Ctrl, Alt or Cmd does nothing here.
+- **AC8** On a phone, reading works as on desktop: he follows, sits, and can be picked up with a finger without blocking scrolling elsewhere. "Play this page" shows touch controls: left, right, jump, with a longer press for a higher jump. In the ship, he flies to the finger and shoots while it is held.
+- **AC9** With reduced motion on in the system, the page is complete at once, he sits still while the visitor reads, and nothing moves until they press "Play this page". The keys of AC16 do not start the game then, only the button does.
 - **AC10** Without JavaScript, or if the game fails to start, all the text and links show and the button does not.
 - **AC11** Everything works with the keyboard alone, Escape leaves the game, focus stays visible, and a screen reader reads whole words and sentences.
 - **AC12** Each page has its title, description, icon and sharing picture (1200x630, taken from the real page). None shows the initials.
@@ -50,8 +56,8 @@ Replace the current site with prototype A as a finished site: the four projects 
 ## Design
 
 - **Look and movement come from the prototype unchanged:** cream page for reading, night theme for the game. Reading has no dark theme, since the night belongs to the game.
-- **Code:** `prototypes/a/game.js` is one 665-line file. It becomes strict TypeScript in `src/game/`: the page as a world, physics, route planner, his scripts, tricks, ending, drawing, input, reading and playing. The physics, the route planner and the counter do not touch the page, so that they can be tested. It knows nothing of the content: the markup says what a trick is (`data-trick`).
-- **The tricks move to what they suit.** R-Type is a space shooter, so it gets the planets. CareGame streams games, so its bars read as signal strength. The crumbling words go to About without the dunes picture, which only made sense beside CorniSand.
+- **Code:** `prototypes/a/game.js` (696 lines) and `toys.js` (339 lines) become strict TypeScript in `src/game/`: the page as a world, physics, route planner, his scripts, tricks, ending, drawing, input, reading and playing. The physics, the route planner and the counter do not touch the page, so that they can be tested. It knows nothing of the content: the markup says what a trick is (`data-trick`).
+- **The tricks are those of `prototypes/a/toys.js`.** The planets, the dunes and the bars of `prototypes/a-worlds.html` wait for their own projects (B5), so their code is not carried over. Words still crumble when the ship shoots them. The keys 1 to 4, which replay a trick, stay in the prototype.
 - **Adding a project later is an edit of `src/data/projects.ts`,** with an optional picture or trick. A project with neither shows as text alone.
 - **The page is plain HTML first.** The script splits it into words, and hides what the opening reveals only once it runs.
 - **More text means more full stops.** Only sentences count, not dates or tags. The counter keeps its gaps.
@@ -62,7 +68,7 @@ Replace the current site with prototype A as a finished site: the four projects 
 ## Checklist
 
 - [ ] **B1.1 Base.** `deploy.yml` without its `push` trigger. Vitest and ESLint, both run in the workflow before the build. The data files, the font, the redirects. The current pages stay until B1.2.
-- [ ] **B1.2 Layout of every page, without the game.** Home, résumé and lost page as static pages with the real content, the menu, the two project pictures, the planets and the bars, and a still picture of the character and of the touch controls, on desktop and phone. Replaces the current pages, components and styles.
+- [ ] **B1.2 Layout of every page, without the game.** Home, résumé and lost page as static pages with the real content, the menu, the two project pictures, the phone and the ship, and a still picture of the character and of the touch controls, on desktop and phone. Replaces the current pages, components and styles.
   - Needs you: look at the pages on desktop and phone, and choose (stops the run)
 - [ ] **B1.3 The world and his movement.** Ground reading, physics, route planner and following, in TypeScript, with tests for AC6 and AC7.
 - [ ] **B1.4 Opening, tricks, playing and ending.** As in the prototype, on the full page. The lost page and the résumé.
